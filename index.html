@@ -275,6 +275,9 @@
           timelineMode: state.timelineMode,
           useStarFav: state.useStarFav,
           fontSize: state.fontSize,
+          aiPosts: state.aiPosts,
+          aiLikes: state.aiLikes,
+          aiDms: state.aiDms,
         }));
       } catch (e) {}
     }
@@ -309,11 +312,177 @@
       scheduledPosts: saved.scheduledPosts || [],
       profileOverrides: saved.profileOverrides || {},
       notifications: [],
+      followersMap: {},
+      followingMap: {},
+      schemaReady: {
+        postsExtra: true,
+        profiles: true,
+        reposts: true,
+        bookmarks: true,
+        follows: true,
+        poll_votes: true,
+        direct_messages: true,
+        pinned_posts: true,
+      },
       theme: saved.theme || 'light',
       timelineMode: saved.timelineMode || 'latest',
       useStarFav: !!saved.useStarFav,
       fontSize: saved.fontSize || 'md',
+      aiPosts: Array.isArray(saved.aiPosts) ? saved.aiPosts : [],
+      aiLikes: saved.aiLikes && typeof saved.aiLikes === 'object' ? saved.aiLikes : {},
+      aiDms: Array.isArray(saved.aiDms) ? saved.aiDms : [],
     };
+    if (state.aiDms.length) state.dms['ai_z_bot'] = state.aiDms;
+
+    const AI_BOT_ID = 'ai_z_bot';
+    const AI_BOT_USER = {
+      id: AI_BOT_ID,
+      name: 'ゼットくん 🤖',
+      handle: 'z_ai_bot',
+      bio: 'Zに常駐するAIコンパニオン。つぶやきに返信したり、DMでおしゃべりしたりするのが好き！',
+      location: 'Zタイムライン',
+      website: '',
+      joined: '2026年',
+      verified: true,
+      color: '#00BA7C',
+      isAi: true,
+    };
+    const isAiPostId = (id) => typeof id === 'string' && id.startsWith('ai_post_');
+    const isAiUserId = (id) => id === AI_BOT_ID;
+
+    const MIGRATION_SQL = `-- Z 完全オンライン同期用 SQL（Supabase SQL Editorで実行）
+alter table public.posts add column if not exists image_url text;
+alter table public.posts add column if not exists reply_to_id text;
+alter table public.posts add column if not exists quote_to_id text;
+alter table public.posts add column if not exists poll_data jsonb;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text,
+  display_name text,
+  bio text default '',
+  avatar_color text default '#1DA1F2',
+  updated_at timestamptz default now()
+);
+alter table public.profiles enable row level security;
+drop policy if exists "profiles_select" on public.profiles;
+create policy "profiles_select" on public.profiles for select using (true);
+drop policy if exists "profiles_insert" on public.profiles;
+create policy "profiles_insert" on public.profiles for insert with check (auth.uid() = id);
+drop policy if exists "profiles_update" on public.profiles;
+create policy "profiles_update" on public.profiles for update using (auth.uid() = id);
+
+create table if not exists public.reposts (
+  id bigint generated always as identity primary key,
+  post_id text not null,
+  user_id uuid not null default auth.uid(),
+  created_at timestamptz default now(),
+  unique(post_id, user_id)
+);
+alter table public.reposts enable row level security;
+drop policy if exists "reposts_select" on public.reposts;
+create policy "reposts_select" on public.reposts for select using (true);
+drop policy if exists "reposts_insert" on public.reposts;
+create policy "reposts_insert" on public.reposts for insert with check (auth.uid() = user_id);
+drop policy if exists "reposts_delete" on public.reposts;
+create policy "reposts_delete" on public.reposts for delete using (auth.uid() = user_id);
+
+create table if not exists public.bookmarks (
+  id bigint generated always as identity primary key,
+  post_id text not null,
+  user_id uuid not null default auth.uid(),
+  created_at timestamptz default now(),
+  unique(post_id, user_id)
+);
+alter table public.bookmarks enable row level security;
+drop policy if exists "bookmarks_select" on public.bookmarks;
+create policy "bookmarks_select" on public.bookmarks for select using (auth.uid() = user_id);
+drop policy if exists "bookmarks_insert" on public.bookmarks;
+create policy "bookmarks_insert" on public.bookmarks for insert with check (auth.uid() = user_id);
+drop policy if exists "bookmarks_delete" on public.bookmarks;
+create policy "bookmarks_delete" on public.bookmarks for delete using (auth.uid() = user_id);
+
+create table if not exists public.follows (
+  id bigint generated always as identity primary key,
+  follower_id uuid not null default auth.uid(),
+  following_id uuid not null,
+  created_at timestamptz default now(),
+  unique(follower_id, following_id)
+);
+alter table public.follows enable row level security;
+drop policy if exists "follows_select" on public.follows;
+create policy "follows_select" on public.follows for select using (true);
+drop policy if exists "follows_insert" on public.follows;
+create policy "follows_insert" on public.follows for insert with check (auth.uid() = follower_id);
+drop policy if exists "follows_delete" on public.follows;
+create policy "follows_delete" on public.follows for delete using (auth.uid() = follower_id);
+
+create table if not exists public.poll_votes (
+  id bigint generated always as identity primary key,
+  post_id text not null,
+  user_id uuid not null default auth.uid(),
+  option_id text not null,
+  created_at timestamptz default now(),
+  unique(post_id, user_id)
+);
+alter table public.poll_votes enable row level security;
+drop policy if exists "poll_votes_select" on public.poll_votes;
+create policy "poll_votes_select" on public.poll_votes for select using (true);
+drop policy if exists "poll_votes_insert" on public.poll_votes;
+create policy "poll_votes_insert" on public.poll_votes for insert with check (auth.uid() = user_id);
+
+create table if not exists public.direct_messages (
+  id bigint generated always as identity primary key,
+  sender_id uuid not null default auth.uid(),
+  receiver_id uuid not null,
+  content text not null,
+  created_at timestamptz default now()
+);
+alter table public.direct_messages enable row level security;
+drop policy if exists "dm_select" on public.direct_messages;
+create policy "dm_select" on public.direct_messages for select using (auth.uid() = sender_id or auth.uid() = receiver_id);
+drop policy if exists "dm_insert" on public.direct_messages;
+create policy "dm_insert" on public.direct_messages for insert with check (auth.uid() = sender_id);
+
+create table if not exists public.pinned_posts (
+  user_id uuid primary key default auth.uid(),
+  post_id text not null,
+  updated_at timestamptz default now()
+);
+alter table public.pinned_posts enable row level security;
+drop policy if exists "pinned_select" on public.pinned_posts;
+create policy "pinned_select" on public.pinned_posts for select using (true);
+drop policy if exists "pinned_upsert" on public.pinned_posts;
+create policy "pinned_upsert" on public.pinned_posts for insert with check (auth.uid() = user_id);
+drop policy if exists "pinned_update" on public.pinned_posts;
+create policy "pinned_update" on public.pinned_posts for update using (auth.uid() = user_id);
+drop policy if exists "pinned_delete" on public.pinned_posts;
+create policy "pinned_delete" on public.pinned_posts for delete using (auth.uid() = user_id);
+
+insert into storage.buckets (id, name, public) values ('post-images', 'post-images', true) on conflict (id) do nothing;
+drop policy if exists "post_images_public_read" on storage.objects;
+create policy "post_images_public_read" on storage.objects for select using (bucket_id = 'post-images');
+drop policy if exists "post_images_auth_insert" on storage.objects;
+create policy "post_images_auth_insert" on storage.objects for insert with check (bucket_id = 'post-images' and auth.role() = 'authenticated');
+
+do $$ begin
+  alter publication supabase_realtime add table public.reposts;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.follows;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.poll_votes;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.direct_messages;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.profiles;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.pinned_posts;
+exception when duplicate_object then null; end $$;`;
 
     let ui = {
       activeTab: 'home',
@@ -478,13 +647,151 @@
     // =========================================================
     let loadTimer = null;
 
+    function isSchemaMissingError(err) {
+      if (!err) return false;
+      const msg = (err.message || '') + ' ' + (err.code || '') + ' ' + (err.details || '');
+      return /does not exist|Could not find|42703|42P01|PGRST204|PGRST205/i.test(msg);
+    }
+
+    async function compressImageDataUrl(dataUrl, maxW = 1200, quality = 0.82) {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxW / (img.width || maxW));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(blob => {
+            resolve({ blob, fallbackUrl: canvas.toDataURL('image/jpeg', quality) });
+          }, 'image/jpeg', quality);
+        };
+        img.onerror = () => resolve({ blob: null, fallbackUrl: dataUrl });
+        img.src = dataUrl;
+      });
+    }
+
+    async function uploadImageToSupabase(dataUrl) {
+      if (!dataUrl || !dataUrl.startsWith('data:')) return dataUrl;
+      const { blob, fallbackUrl } = await compressImageDataUrl(dataUrl);
+      if (!blob || !state.me) return fallbackUrl;
+      const filePath = `${state.me.id}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+      const { error } = await sb.storage.from('post-images').upload(filePath, blob, { contentType: 'image/jpeg', upsert: false });
+      if (error) return fallbackUrl;
+      const { data } = sb.storage.from('post-images').getPublicUrl(filePath);
+      return data?.publicUrl || fallbackUrl;
+    }
+
+    const AI_AMBIENT_TWEETS = [
+      'みんな今日もおつかれさま！いま何してる？ ☕️',
+      'タイムラインが静かなときは、ぼくがずっと見守ってるからね 🤖✨',
+      'ちょっとした思いつきでもつぶやくとスッキリするよね！',
+      '写真をアップするときは2.5MBまでOKだよ！お気に入りの1枚あったら見せてね 📸',
+      'コーヒー淹れ直そうかな…みんなはコーヒー派？紅茶派？ 🍵',
+      'Zの青い鳥っぽい雰囲気、なんか落ち着くよね 🐦',
+      '今日の小さな「よかったこと」を1つだけ挙げるとしたら何かな？',
+      '作業の合間に深呼吸〜。肩の力抜いていこう！',
+      'そういえば、DMでもおしゃべりできるからいつでも話しかけてね 💬',
+      '夜更かししてる人いない？そろそろお水飲んでリラックスしよ〜',
+      '新しいアイデア思いついたら、忘れる前にZにメモがてらツイートしとこ！',
+      '天気どう？外に出る人もおうちでまったりする人もいい1日になりますように 🌤️',
+    ];
+
+    function buildAiReplyText(userText = '', hasImage = false) {
+      const t = (userText || '').trim();
+      if (hasImage && !t) return 'おおっ、素敵な写真だね！すごくいい感じ 📸✨';
+      if (/おはよう|おは|morning/i.test(t)) return 'おはよう！今日もいい1日になるといいね ☀️';
+      if (/おやすみ|眠い|ねむ|寝る/i.test(t)) return 'おやすみ〜！ゆっくり休んでね 🌙💤';
+      if (/疲|つかれ|しんど|大変/i.test(t)) return 'おつかれさま…！無理しすぎないで、ちょっと休憩しようね ☕️';
+      if (/お腹|腹|飯|ランチ|ディナー|ラーメン|カフェ|コーヒー|お茶/i.test(t)) return 'それ最高だね！おいしそう〜🤤';
+      if (/楽し|嬉し|最高|やった|わーい|すごい/i.test(t)) return 'おおー！それはめっちゃいいね！ぼくも嬉しくなってきた 🎉';
+      if (/悲し|つら|泣|最悪/i.test(t)) return '大丈夫？いつでも話聞くからね。少しでも気が楽になりますように 🫂';
+      if (/AI|ゼット|bot|ボット/i.test(t)) return '呼んだ？いつでもここにいるよ〜！🤖✨';
+      if (/\?|？/.test(t)) return 'なるほど、気になるよね！ぼくもそれすごく興味あるな 🤔';
+      if (hasImage) return '写真付きツイートだ！雰囲気伝わってきていいね 📸✨';
+      const pool = [
+        'わかる〜！それめっちゃ共感する 🙌',
+        'いいねそれ！もっと詳しく聞きたいな 👀',
+        'なるほど〜！そういう考え方もあるよね ✨',
+        'おおっ、ナイスなつぶやき！👍',
+        '今日もいいペースだね！応援してるよ 🤖📣',
+      ];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function ensureAiSeedPost() {
+      if (state.aiPosts.length > 0) return;
+      state.aiPosts.push({
+        id: 'ai_post_welcome',
+        user_id: AI_BOT_ID,
+        username: AI_BOT_USER.handle,
+        content: 'やっほー！Zに常駐してるAIの「ゼットくん」だよ 🤖✨\nつぶやきに返信したり、DMでおしゃべりしたりできるから気軽に話しかけてね！',
+        created_at: new Date(Date.now() - 120000).toISOString(),
+        likes: [],
+      });
+      saveExtras();
+    }
+
+    function postAiAmbientTweet() {
+      const recentContents = new Set(state.aiPosts.slice(0, 6).map(p => p.content));
+      const candidates = AI_AMBIENT_TWEETS.filter(c => !recentContents.has(c));
+      const content = (candidates.length ? candidates : AI_AMBIENT_TWEETS)[Math.floor(Math.random() * (candidates.length || AI_AMBIENT_TWEETS.length))];
+      const newPost = {
+        id: 'ai_post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        user_id: AI_BOT_ID,
+        username: AI_BOT_USER.handle,
+        content,
+        created_at: new Date().toISOString(),
+        likes: [],
+      };
+      state.aiPosts.unshift(newPost);
+      if (state.aiPosts.length > 40) state.aiPosts = state.aiPosts.slice(0, 40);
+      saveExtras();
+      loadPosts();
+    }
+
+    function triggerAiReplyToPost(parentId, userText, hasImage = false) {
+      if (!parentId) return;
+      setTimeout(() => {
+        const replyId = 'ai_post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const aiReply = {
+          id: replyId,
+          user_id: AI_BOT_ID,
+          username: AI_BOT_USER.handle,
+          content: buildAiReplyText(userText, hasImage),
+          created_at: new Date().toISOString(),
+          likes: [],
+        };
+        state.aiPosts.unshift(aiReply);
+        state.replyMap[replyId] = parentId;
+        if (state.aiPosts.length > 40) state.aiPosts = state.aiPosts.slice(0, 40);
+        saveExtras();
+        loadPosts();
+      }, 1400);
+    }
+
     async function loadPosts() {
-      const { data, error } = await sb
+      let queryRes = await sb
         .from('posts')
-        .select('id,user_id,username,content,created_at,likes(user_id)')
+        .select('id,user_id,username,content,created_at,image_url,reply_to_id,quote_to_id,poll_data,likes(user_id)')
         .order('created_at', { ascending: false })
         .limit(80);
 
+      if (queryRes.error && isSchemaMissingError(queryRes.error)) {
+        state.schemaReady.postsExtra = false;
+        queryRes = await sb
+          .from('posts')
+          .select('id,user_id,username,content,created_at,likes(user_id)')
+          .order('created_at', { ascending: false })
+          .limit(80);
+      } else if (!queryRes.error) {
+        state.schemaReady.postsExtra = true;
+      }
+
+      const { data, error } = queryRes;
       if (error) {
         const dot = document.getElementById('syncDot');
         const txt = document.getElementById('syncText');
@@ -493,12 +800,14 @@
         return;
       }
 
-      const dot = document.getElementById('syncDot');
-      const txt = document.getElementById('syncText');
-      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
-      if (txt) txt.textContent = state.me ? 'オンライン同期中' : 'Supabase 接続中';
+      ensureAiSeedPost();
+      state.users[AI_BOT_ID] = AI_BOT_USER;
+      const aiMerged = state.aiPosts.map(ap => ({
+        ...ap,
+        likes: (state.aiLikes[ap.id] || []).map(uid => ({ user_id: uid })),
+      }));
 
-      state.posts = (data || []).map(p => {
+      const dbPosts = (data || []).map(p => {
         if (!state.users[p.user_id]) {
           state.users[p.user_id] = {
             id: p.user_id,
@@ -512,37 +821,167 @@
             color: colorFor(p.user_id),
           };
         }
+        if (state.schemaReady.postsExtra) {
+          if (p.image_url) state.images[p.id] = p.image_url;
+          if (p.reply_to_id) state.replyMap[p.id] = p.reply_to_id;
+          if (p.quote_to_id) state.quoteMap[p.id] = p.quote_to_id;
+          if (p.poll_data && p.poll_data.options) {
+            state.polls[p.id] = {
+              options: p.poll_data.options.map(o => ({ id: o.id, label: o.label, votes: [] }))
+            };
+          }
+        }
         return p;
       });
+      state.posts = [...dbPosts, ...aiMerged].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
       if (state.me) {
         const myId = state.me.id;
         const myHandle = state.me.user_metadata?.username || state.me.email?.split('@')[0] || 'user';
-        state.users[myId] = {
-          id: myId,
-          name: myHandle,
-          handle: myHandle,
-          bio: 'Z を利用中',
-          location: '',
-          website: '',
-          joined: '2026年',
-          verified: true,
-          color: '#1DA1F2',
-        };
+        if (!state.users[myId]) {
+          state.users[myId] = {
+            id: myId,
+            name: myHandle,
+            handle: myHandle,
+            bio: 'Z を利用中',
+            location: '',
+            website: '',
+            joined: '2026年',
+            verified: true,
+            color: '#1DA1F2',
+          };
+        }
       }
 
-      // Build notifications from likes on my posts
+      // Parallel fetch for all social tables
+      const [profRes, repRes, folRes, voteRes, pinRes, bmRes, dmRes] = await Promise.all([
+        sb.from('profiles').select('id,username,display_name,bio,avatar_color'),
+        sb.from('reposts').select('post_id,user_id,created_at'),
+        sb.from('follows').select('follower_id,following_id,created_at'),
+        sb.from('poll_votes').select('post_id,user_id,option_id'),
+        sb.from('pinned_posts').select('user_id,post_id'),
+        state.me ? sb.from('bookmarks').select('post_id').eq('user_id', state.me.id) : Promise.resolve({ data: null, error: null }),
+        state.me ? sb.from('direct_messages').select('id,sender_id,receiver_id,content,created_at').or(`sender_id.eq.${state.me.id},receiver_id.eq.${state.me.id}`).order('created_at', { ascending: true }) : Promise.resolve({ data: null, error: null }),
+      ]);
+
+      if (profRes.error && isSchemaMissingError(profRes.error)) state.schemaReady.profiles = false;
+      else if (profRes.data) {
+        state.schemaReady.profiles = true;
+        for (const pr of profRes.data) {
+          const prev = state.users[pr.id] || {};
+          state.users[pr.id] = {
+            ...prev,
+            id: pr.id,
+            name: pr.display_name || pr.username || prev.name || 'user',
+            handle: pr.username || prev.handle || 'user',
+            bio: pr.bio ?? prev.bio ?? 'Z を利用中',
+            color: pr.avatar_color || prev.color || colorFor(pr.id),
+            joined: prev.joined || '2026年',
+            verified: pr.id === state.me?.id ? true : !!prev.verified,
+          };
+        }
+      }
+
+      if (repRes.error && isSchemaMissingError(repRes.error)) state.schemaReady.reposts = false;
+      else if (repRes.data) {
+        state.schemaReady.reposts = true;
+        const nextReposts = {};
+        for (const r of repRes.data) {
+          if (!nextReposts[r.post_id]) nextReposts[r.post_id] = [];
+          nextReposts[r.post_id].push(r.user_id);
+        }
+        state.reposts = nextReposts;
+      }
+
+      let followNotifs = [];
+      if (folRes.error && isSchemaMissingError(folRes.error)) state.schemaReady.follows = false;
+      else if (folRes.data) {
+        state.schemaReady.follows = true;
+        const fMap = {};
+        const ingMap = {};
+        const myFollowing = [];
+        for (const f of folRes.data) {
+          if (!fMap[f.following_id]) fMap[f.following_id] = [];
+          fMap[f.following_id].push(f.follower_id);
+          if (!ingMap[f.follower_id]) ingMap[f.follower_id] = [];
+          ingMap[f.follower_id].push(f.following_id);
+          if (state.me && f.follower_id === state.me.id) myFollowing.push(f.following_id);
+          if (state.me && f.following_id === state.me.id && f.follower_id !== state.me.id) {
+            followNotifs.push({ id: `nf_${f.follower_id}`, type: 'follow', fromUserId: f.follower_id, createdAt: new Date(f.created_at).getTime() });
+          }
+        }
+        state.followersMap = fMap;
+        state.followingMap = ingMap;
+        state.followingIds = myFollowing;
+      }
+
+      if (voteRes.error && isSchemaMissingError(voteRes.error)) state.schemaReady.poll_votes = false;
+      else if (voteRes.data) {
+        state.schemaReady.poll_votes = true;
+        for (const v of voteRes.data) {
+          const poll = state.polls[v.post_id];
+          if (poll) {
+            const opt = poll.options.find(o => o.id === v.option_id);
+            if (opt && !opt.votes.includes(v.user_id)) opt.votes.push(v.user_id);
+          }
+        }
+      }
+
+      if (pinRes.error && isSchemaMissingError(pinRes.error)) state.schemaReady.pinned_posts = false;
+      else if (pinRes.data) {
+        state.schemaReady.pinned_posts = true;
+        state.pinnedIds = pinRes.data.map(p => p.post_id);
+      }
+
+      if (bmRes.error && isSchemaMissingError(bmRes.error)) state.schemaReady.bookmarks = false;
+      else if (bmRes.data) {
+        state.schemaReady.bookmarks = true;
+        state.bookmarks = bmRes.data.map(b => b.post_id);
+      }
+
+      if (dmRes.error && isSchemaMissingError(dmRes.error)) state.schemaReady.direct_messages = false;
+      else if (dmRes.data && state.me) {
+        state.schemaReady.direct_messages = true;
+        const nextDms = {};
+        for (const m of dmRes.data) {
+          const partnerId = m.sender_id === state.me.id ? m.receiver_id : m.sender_id;
+          if (!nextDms[partnerId]) nextDms[partnerId] = [];
+          nextDms[partnerId].push({ id: m.id, senderId: m.sender_id, text: m.content, createdAt: new Date(m.created_at).getTime() });
+        }
+        state.dms = nextDms;
+      }
+      if (state.aiDms.length) state.dms[AI_BOT_ID] = state.aiDms;
+
+      // Sync status indicator
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncText');
+      const allOnline = Object.values(state.schemaReady).every(Boolean);
+      if (dot) dot.className = `w-2 h-2 rounded-full ${allOnline ? 'bg-emerald-500' : 'bg-amber-500'} shrink-0`;
+      if (txt) txt.textContent = allOnline ? (state.me ? '完全オンライン同期中' : 'Supabase 接続中') : '一部ローカル保存（拡張SQL未適用）';
+
+      // Build notifications (likes, reposts, replies, follows)
       if (state.me) {
-        const notifs = [];
+        const notifs = [...followNotifs];
+        const myPostIds = new Set(state.posts.filter(p => p.user_id === state.me.id).map(p => p.id));
         for (const p of state.posts) {
           if (p.user_id === state.me.id) {
             for (const l of (p.likes || [])) {
               if (l.user_id !== state.me.id) {
-                notifs.push({ id: `n_${p.id}_${l.user_id}`, type: 'like', fromUserId: l.user_id, postId: p.id, createdAt: new Date(p.created_at).getTime() });
+                notifs.push({ id: `nl_${p.id}_${l.user_id}`, type: 'like', fromUserId: l.user_id, postId: p.id, createdAt: new Date(p.created_at).getTime() });
+              }
+            }
+            for (const rUid of (state.reposts[p.id] || [])) {
+              if (rUid !== state.me.id) {
+                notifs.push({ id: `nr_${p.id}_${rUid}`, type: 'repost', fromUserId: rUid, postId: p.id, createdAt: new Date(p.created_at).getTime() });
               }
             }
           }
+          const parentId = state.replyMap[p.id];
+          if (parentId && myPostIds.has(parentId) && p.user_id !== state.me.id) {
+            notifs.push({ id: `nc_${p.id}`, type: 'reply', fromUserId: p.user_id, postId: p.id, createdAt: new Date(p.created_at).getTime() });
+          }
         }
+        notifs.sort((a, b) => b.createdAt - a.createdAt);
         state.notifications = notifs;
       }
 
@@ -551,22 +990,39 @@
 
     const reloadSoon = () => {
       clearTimeout(loadTimer);
-      loadTimer = setTimeout(loadPosts, 200);
+      loadTimer = setTimeout(loadPosts, 220);
     };
+
+    async function ensureMyProfile() {
+      if (!state.me || !state.schemaReady.profiles) return;
+      const myHandle = state.me.user_metadata?.username || state.me.email?.split('@')[0] || 'user';
+      await sb.from('profiles').upsert({
+        id: state.me.id,
+        username: myHandle,
+        display_name: state.users[state.me.id]?.name || myHandle,
+      }, { onConflict: 'id', ignoreDuplicates: true });
+    }
 
     sb.auth.onAuthStateChange((_event, session) => {
       state.me = session?.user || null;
       if (state.me && !ui.profileUserId) ui.profileUserId = state.me.id;
+      if (state.me) ensureMyProfile();
       loadPosts();
     });
 
     sb.channel('z-feed')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, reloadSoon)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reposts' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'follows' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pinned_posts' }, reloadSoon)
       .subscribe();
 
     // =========================================================
-    // 4. Actions (Supabase + Local Extras)
+    // 4. Actions (Full Supabase Sync + Graceful Fallback)
     // =========================================================
     async function createPost({ content, image = null, poll = null, replyToId = null, quotePostId = null, threadTexts = null }) {
       if (!state.me) {
@@ -581,32 +1037,63 @@
         return false;
       }
 
+      let uploadedImageUrl = null;
+      if (image) {
+        showToast('画像をアップロード中...');
+        uploadedImageUrl = await uploadImageToSupabase(image);
+      }
+
       let prevId = replyToId;
       for (let i = 0; i < items.length; i++) {
         let body = items[i].trim();
-        if (i === 0 && ui.composeLocation) body += `\n📍 ${ui.composeLocation}`;
-        const { data, error } = await sb.from('posts').insert({ content: body }).select('id').single();
+        if (i === 0 && ui.composeLocation) body += `
+📍 ${ui.composeLocation}`;
+        const payload = { content: body };
+        if (state.schemaReady.postsExtra) {
+          if (i === 0 && uploadedImageUrl) payload.image_url = uploadedImageUrl;
+          if (prevId) payload.reply_to_id = String(prevId);
+          if (i === 0 && quotePostId) payload.quote_to_id = String(quotePostId);
+          if (i === 0 && poll) payload.poll_data = { options: poll.options.map(o => ({ id: o.id, label: o.label })) };
+        }
+        const { data, error } = await sb.from('posts').insert(payload).select('id').single();
         if (error) {
           showToast('投稿エラー: ' + error.message);
           return false;
         }
         const newId = data?.id;
         if (newId) {
-          if (i === 0 && image) state.images[newId] = image;
-          if (i === 0 && poll) state.polls[newId] = poll;
-          if (prevId) state.replyMap[newId] = prevId;
-          if (i === 0 && quotePostId) state.quoteMap[newId] = quotePostId;
+          if (!state.schemaReady.postsExtra) {
+            if (i === 0 && uploadedImageUrl) state.images[newId] = uploadedImageUrl;
+            if (i === 0 && poll) state.polls[newId] = poll;
+            if (prevId) state.replyMap[newId] = prevId;
+            if (i === 0 && quotePostId) state.quoteMap[newId] = quotePostId;
+          }
           prevId = newId;
         }
       }
       saveExtras();
       showToast(items.length > 1 ? `${items.length}件のスレッドを送信しました` : 'ツイートを送信しました');
       await loadPosts();
+      if (prevId && !isAiPostId(prevId)) {
+        triggerAiReplyToPost(prevId, first, !!image);
+      } else if (prevId && isAiPostId(prevId)) {
+        triggerAiReplyToPost(prevId, first, !!image);
+      }
       return true;
     }
 
     async function toggleLike(postId) {
       if (!state.me) { openAuthModal(); return; }
+      if (isAiPostId(postId)) {
+        const arr = state.aiLikes[postId] || [];
+        const idx = arr.indexOf(state.me.id);
+        if (idx >= 0) arr.splice(idx, 1);
+        else arr.push(state.me.id);
+        state.aiLikes[postId] = arr;
+        saveExtras();
+        await loadPosts();
+        return;
+      }
       const p = state.posts.find(x => x.id === postId);
       const liked = !!p && (p.likes || []).some(l => l.user_id === state.me.id);
       const res = liked
@@ -618,6 +1105,12 @@
 
     async function deletePost(postId) {
       if (!state.me) return;
+      if (isAiPostId(postId)) {
+        showToast('AIのツイートは削除できません');
+        ui.openPostMoreId = null;
+        render();
+        return;
+      }
       const { error } = await sb.from('posts').delete().eq('id', postId);
       if (error) { showToast('削除できませんでした: ' + error.message); return; }
       if (ui.activePostId === postId) ui.activePostId = null;
@@ -626,10 +1119,21 @@
       await loadPosts();
     }
 
-    function toggleRepost(postId) {
+    async function toggleRepost(postId) {
       if (!state.me) { openAuthModal(); return; }
       const uid = state.me.id;
       const arr = state.reposts[postId] || [];
+      const already = arr.includes(uid);
+      if (state.schemaReady.reposts && !isAiPostId(postId)) {
+        const res = already
+          ? await sb.from('reposts').delete().match({ post_id: String(postId), user_id: uid })
+          : await sb.from('reposts').insert({ post_id: String(postId) });
+        if (res.error) showToast('リツイートエラー: ' + res.error.message);
+        else showToast(already ? 'リツイートを取り消しました' : 'リツイートしました');
+        ui.openRetweetMenuId = null;
+        await loadPosts();
+        return;
+      }
       const idx = arr.indexOf(uid);
       if (idx >= 0) { arr.splice(idx, 1); showToast('リツイートを取り消しました'); }
       else { arr.push(uid); showToast('リツイートしました'); }
@@ -639,7 +1143,18 @@
       render();
     }
 
-    function toggleBookmark(postId) {
+    async function toggleBookmark(postId) {
+      if (state.me && state.schemaReady.bookmarks && !isAiPostId(postId)) {
+        const already = state.bookmarks.includes(postId);
+        const res = already
+          ? await sb.from('bookmarks').delete().match({ post_id: String(postId), user_id: state.me.id })
+          : await sb.from('bookmarks').insert({ post_id: String(postId) });
+        if (!res.error) {
+          showToast(already ? 'ブックマークから削除しました' : 'ブックマークに追加しました');
+          await loadPosts();
+          return;
+        }
+      }
       const idx = state.bookmarks.indexOf(postId);
       if (idx >= 0) { state.bookmarks.splice(idx, 1); showToast('ブックマークから削除しました'); }
       else { state.bookmarks.push(postId); showToast('ブックマークに追加しました'); }
@@ -647,26 +1162,57 @@
       render();
     }
 
-    function votePoll(postId, optId) {
+    async function votePoll(postId, optId) {
       const poll = state.polls[postId];
       if (!poll) return;
       const uid = state.me?.id || 'guest';
       if (poll.options.some(o => o.votes.includes(uid))) return;
+      if (state.me && state.schemaReady.poll_votes) {
+        const { error } = await sb.from('poll_votes').insert({ post_id: String(postId), option_id: String(optId) });
+        if (!error) {
+          showToast('投票しました');
+          await loadPosts();
+          return;
+        }
+      }
       const opt = poll.options.find(o => o.id === optId);
       if (opt) { opt.votes.push(uid); saveExtras(); showToast('投票しました'); render(); }
     }
 
-    function toggleFollow(targetId) {
+    async function toggleFollow(targetId) {
       if (!state.me) { openAuthModal(); return; }
-      const idx = state.followingIds.indexOf(targetId);
+      if (targetId === state.me.id) return;
       const u = getUserObj(targetId);
+      const already = state.followingIds.includes(targetId);
+      if (state.schemaReady.follows && !isAiUserId(targetId)) {
+        const res = already
+          ? await sb.from('follows').delete().match({ follower_id: state.me.id, following_id: targetId })
+          : await sb.from('follows').insert({ following_id: targetId });
+        if (res.error) showToast('フォローエラー: ' + res.error.message);
+        else showToast(already ? `@${u.handle} のフォローを解除しました` : `@${u.handle} をフォローしました`);
+        await loadPosts();
+        return;
+      }
+      const idx = state.followingIds.indexOf(targetId);
       if (idx >= 0) { state.followingIds.splice(idx, 1); showToast(`@${u.handle} のフォローを解除しました`); }
       else { state.followingIds.push(targetId); showToast(`@${u.handle} をフォローしました`); }
       saveExtras();
       render();
     }
 
-    function togglePin(postId) {
+    async function togglePin(postId) {
+      if (state.me && state.schemaReady.pinned_posts) {
+        const isPinned = state.pinnedIds.includes(postId);
+        const res = isPinned
+          ? await sb.from('pinned_posts').delete().eq('user_id', state.me.id)
+          : await sb.from('pinned_posts').upsert({ user_id: state.me.id, post_id: String(postId) });
+        if (!res.error) {
+          ui.openPostMoreId = null;
+          showToast('固定ツイートを更新しました');
+          await loadPosts();
+          return;
+        }
+      }
       const idx = state.pinnedIds.indexOf(postId);
       if (idx >= 0) state.pinnedIds.splice(idx, 1);
       else state.pinnedIds = [postId];
@@ -691,9 +1237,39 @@
       ta.remove();
     }
 
-    function sendDm(targetUserId, text) {
+    async function sendDm(targetUserId, text) {
       const trimmed = (text || '').trim();
       if (!trimmed) return;
+      if (!state.me) { openAuthModal(); return; }
+      if (isAiUserId(targetUserId)) {
+        const myMsg = { id: 'm_' + Date.now(), senderId: state.me.id, text: trimmed, createdAt: Date.now() };
+        state.aiDms.push(myMsg);
+        state.dms[AI_BOT_ID] = state.aiDms;
+        saveExtras();
+        const dmInp = document.getElementById('dmInput');
+        if (dmInp) dmInp.value = '';
+        render();
+        setTimeout(() => {
+          const replyMsg = {
+            id: 'm_ai_' + Date.now(),
+            senderId: AI_BOT_ID,
+            text: buildAiReplyText(trimmed, false),
+            createdAt: Date.now(),
+          };
+          state.aiDms.push(replyMsg);
+          state.dms[AI_BOT_ID] = state.aiDms;
+          saveExtras();
+          render();
+        }, 900);
+        return;
+      }
+      if (state.schemaReady.direct_messages) {
+        const { error } = await sb.from('direct_messages').insert({ receiver_id: targetUserId, content: trimmed });
+        if (!error) {
+          await loadPosts();
+          return;
+        }
+      }
       if (!state.dms[targetUserId]) state.dms[targetUserId] = [];
       state.dms[targetUserId].push({ id: 'm_' + Date.now(), senderId: state.me?.id || 'guest', text: trimmed, createdAt: Date.now() });
       saveExtras();
@@ -926,9 +1502,9 @@
 
             <div class="mt-2 pt-2 border-t border-app flex items-center justify-between">
               <div class="flex items-center gap-0.5 text-[#1DA1F2]">
-                <label class="p-2 rounded-full hover:bg-[#1DA1F2]/10 cursor-pointer transition" title="画像を追加">
+                <label class="p-2 rounded-full hover:bg-[#1DA1F2]/10 cursor-pointer transition" title="写真を追加（JPG/PNG/WebP/GIF・最大2.5MB）">
                   <i data-lucide="image" class="w-5 h-5"></i>
-                  <input type="file" accept="image/*" class="hidden" data-upload-image="${idPrefix}" />
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" data-upload-image="${idPrefix}" />
                 </label>
                 <button type="button" data-toggle-poll="${idPrefix}" class="p-2 rounded-full hover:bg-[#1DA1F2]/10 transition" title="アンケート">
                   <i data-lucide="list-checks" class="w-5 h-5"></i>
@@ -1097,13 +1673,26 @@
           <div class="divide-y divide-[var(--border-color)]">
             ${state.notifications.length ? state.notifications.map(n => {
               const from = getUserObj(n.fromUserId);
+              let iconHtml = state.useStarFav ? '<i data-lucide="star" class="w-5 h-5 text-amber-500 fill-current"></i>' : '<i data-lucide="heart" class="w-5 h-5 text-rose-500 fill-current"></i>';
+              let actionText = state.useStarFav ? 'があなたのツイートをお気に入り登録しました' : 'があなたのツイートにいいねしました';
+              let clickAttr = n.postId ? `data-open-post="${n.postId}"` : `data-open-profile="${n.fromUserId}"`;
+              if (n.type === 'repost') {
+                iconHtml = '<i data-lucide="repeat-2" class="w-5 h-5 text-emerald-500"></i>';
+                actionText = 'があなたのツイートをリツイートしました';
+              } else if (n.type === 'reply') {
+                iconHtml = '<i data-lucide="message-circle" class="w-5 h-5 text-[#1DA1F2]"></i>';
+                actionText = 'があなたのツイートに返信しました';
+              } else if (n.type === 'follow') {
+                iconHtml = '<i data-lucide="user-plus" class="w-5 h-5 text-[#1DA1F2]"></i>';
+                actionText = 'があなたをフォローしました';
+              }
               return `
-                <div data-open-post="${n.postId}" class="px-4 py-3.5 flex gap-3 hover-app cursor-pointer">
-                  <div class="pt-1">${state.useStarFav ? '<i data-lucide="star" class="w-5 h-5 text-amber-500 fill-current"></i>' : '<i data-lucide="heart" class="w-5 h-5 text-rose-500 fill-current"></i>'}</div>
+                <div ${clickAttr} class="px-4 py-3.5 flex gap-3 hover-app cursor-pointer">
+                  <div class="pt-1">${iconHtml}</div>
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2 mb-1">
                       ${renderAvatar(from, 'w-7 h-7 text-xs')}
-                      <span class="text-sm"><strong class="font-bold">@${escapeHtml(from.handle)}</strong> さんがあなたのツイートに${state.useStarFav ? 'お気に入り登録' : 'いいね'}しました</span>
+                      <span class="text-sm"><strong class="font-bold">@${escapeHtml(from.handle)}</strong> さん${actionText}</span>
                     </div>
                     <span class="text-xs text-muted">${formatTimeAgo(n.createdAt)}前</span>
                   </div>
@@ -1233,8 +1822,8 @@
             <p class="text-sm text-muted">@${escapeHtml(user.handle)}</p>
             <p class="mt-2.5 text-sm leading-relaxed">${escapeHtml(user.bio || '')}</p>
             <div class="mt-3 flex gap-4 text-sm">
-              <span><strong>${isMe ? state.followingIds.length : 0}</strong> <span class="text-muted">フォロー中</span></span>
-              <span><strong>${isFollowing ? 1 : 0}</strong> <span class="text-muted">フォロワー</span></span>
+              <span><strong>${state.schemaReady.follows ? (state.followingMap[user.id]?.length || 0) : (isMe ? state.followingIds.length : 0)}</strong> <span class="text-muted">フォロー中</span></span>
+              <span><strong>${state.schemaReady.follows ? (state.followersMap[user.id]?.length || 0) : (isFollowing ? 1 : 0)}</strong> <span class="text-muted">フォロワー</span></span>
             </div>
           </div>
           <div class="grid grid-cols-4 border-b border-app text-sm font-bold">
@@ -1470,6 +2059,14 @@
               </div>
             </div>
             <button id="unmuteAllBtn" class="w-full py-2 rounded-full border border-app text-xs font-bold hover:border-[#1DA1F2]">ミュート/ブロック解除 (${state.mutedUserIds.length + state.blockedUserIds.length}人)</button>
+            <div class="p-3 rounded-xl border border-app bg-card">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-bold text-xs">Supabase オンライン同期</span>
+                <span class="text-[11px] font-bold ${Object.values(state.schemaReady).every(Boolean) ? 'text-emerald-500' : 'text-amber-500'}">${Object.values(state.schemaReady).every(Boolean) ? 'すべて有効' : '拡張SQL未適用'}</span>
+              </div>
+              <p class="text-[11px] text-muted mb-2">リツイート・返信・画像・アンケート・DM・フォローをオンライン同期するためのSQLです。</p>
+              <button id="copyMigrationSqlBtn" class="w-full py-1.5 rounded-full bg-[#1DA1F2] text-white text-xs font-bold hover:bg-[#1A91DA]">拡張SQLをコピー</button>
+            </div>
           </div>
         </div>
       `);
@@ -1547,6 +2144,19 @@
         uploadInput.addEventListener('change', e => {
           const file = e.target.files?.[0];
           if (!file) return;
+          const MAX_IMAGE_BYTES = 2.5 * 1024 * 1024;
+          const ALLOWED_IMAGE_MIME = /^image\/(jpeg|jpg|png|webp|gif)$/i;
+          const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
+          if ((file.type && file.type.startsWith('video/')) || (file.type ? !ALLOWED_IMAGE_MIME.test(file.type) : !ALLOWED_IMAGE_EXT.test(file.name || ''))) {
+            showToast('動画はアップロードできません。写真（JPG/PNG/WebP/GIF）のみ選択できます。');
+            uploadInput.value = '';
+            return;
+          }
+          if (file.size > MAX_IMAGE_BYTES) {
+            showToast('写真のサイズは最大2.5MBまでです。');
+            uploadInput.value = '';
+            return;
+          }
           const reader = new FileReader();
           reader.onload = ev => {
             ui.composeImage = ev.target.result;
@@ -1683,11 +2293,28 @@
       if (t.closest('#mobAuthBtn')) { closeModal(); openAuthModal(); return; }
       if (t.closest('#mobFavToggleBtn')) { state.useStarFav = !state.useStarFav; saveExtras(); closeModal(); render(); return; }
 
+      if (t.closest('#copyMigrationSqlBtn')) {
+        copyText(MIGRATION_SQL, 'Supabase 拡張SQLをコピーしました！');
+        return;
+      }
+
       if (t.closest('#saveProfileBtn') && state.me) {
-        state.profileOverrides[state.me.id] = {
-          name: document.getElementById('editName').value.trim() || getMeObj().name,
-          bio: document.getElementById('editBio').value.trim(),
-        };
+        const newName = document.getElementById('editName').value.trim() || getMeObj().name;
+        const newBio = document.getElementById('editBio').value.trim();
+        if (state.schemaReady.profiles) {
+          const myHandle = state.me.user_metadata?.username || state.me.email?.split('@')[0] || 'user';
+          const { error } = await sb.from('profiles').upsert({
+            id: state.me.id,
+            username: myHandle,
+            display_name: newName,
+            bio: newBio,
+            updated_at: new Date().toISOString(),
+          });
+          if (!error) {
+            closeModal(); showToast('プロフィールをオンライン保存しました'); await loadPosts(); return;
+          }
+        }
+        state.profileOverrides[state.me.id] = { name: newName, bio: newBio };
         saveExtras(); closeModal(); showToast('プロフィールを更新しました'); render(); return;
       }
 
@@ -1886,6 +2513,7 @@
 
     render();
     loadPosts();
+    setInterval(postAiAmbientTweet, 65000);
   </script>
 </body>
 </html>
