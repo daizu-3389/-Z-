@@ -486,6 +486,128 @@ do $$ begin
   alter publication supabase_realtime add table public.pinned_posts;
 exception when duplicate_object then null; end $$;`;
 
+    const EDGE_AI_CODE = [
+      'import { serve } from "https://deno.land/std@0.168.0/http/server.ts";',
+      '',
+      'const corsHeaders = {',
+      '  "Access-Control-Allow-Origin": "*",',
+      '  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",',
+      '};',
+      '',
+      'serve(async (req) => {',
+      '  if (req.method === "OPTIONS") {',
+      '    return new Response("ok", { headers: corsHeaders });',
+      '  }',
+      '',
+      '  try {',
+      '    const apiKey = Deno.env.get("GEMINI_API_KEY");',
+      '    if (!apiKey) {',
+      '      return new Response(JSON.stringify({ error: "GEMINI_API_KEY is not set" }), {',
+      '        status: 500,',
+      '        headers: { ...corsHeaders, "Content-Type": "application/json" },',
+      '      });',
+      '    }',
+      '',
+      '    const body = await req.json();',
+      '    const { userText = "", mode = "reply", history = [], parentPost = null, imageDataUrl = null, recentAi = "" } = body || {};',
+      '    const nowStr = new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", hour12: false });',
+      '',
+      '    let payload;',
+      '    if (mode === "ambient") {',
+      '      payload = {',
+      '        contents: [{',
+      '          role: "user",',
+      '          parts: [{',
+      '            text: "今は日本時間で" + nowStr + "です。SNS「Z」のAIキャラ「ゼットくん」として、タイムラインに流す自然で面白いひとことツイートを1つだけ作ってください（80文字以内・絵文字1〜2個・前と被らない内容）。過去の投稿: " + recentAi,',
+      '          }],',
+      '        }],',
+      '        generationConfig: { temperature: 0.95, maxOutputTokens: 120 },',
+      '      };',
+      '    } else {',
+      '      const systemText = [',
+      '        "あなたはSNSアプリ「Z」に常駐するAIコンパニオン「ゼットくん（@z_ai_bot）」です。",',
+      '        "現在時刻（日本時間）: " + nowStr,',
+      '        "性格: 明るく知的で親しみやすい友達。タメ口〜軽い敬語の自然な日本語で話す。",',
+      '        "重要ルール:",',
+      '        "1. 相手の発言内容・質問・文脈を正確に読み取り、噛み合う具体的な返答をすること（中身のない相槌だけにしない）。",',
+      '        "2. 質問されたら的確にわかりやすく答え、意見を求められたら自分の視点も添えること。",',
+      '        mode === "dm"',
+      '          ? "3. DMなので1〜4文程度でテンポよく会話する。"',
+      '          : "3. Twitterの返信なので1〜2文・140文字以内で簡潔に返す。",',
+      '      ].join("\\n");',
+      '',
+      '      const contents = [];',
+      '      if (mode === "dm" && Array.isArray(history) && history.length) {',
+      '        for (const m of history.slice(-12)) {',
+      '          const role = m.senderId === "ai_z_bot" ? "model" : "user";',
+      '          if (contents.length && contents[contents.length - 1].role === role) {',
+      '            contents[contents.length - 1].parts[0].text += "\\n" + m.text;',
+      '          } else {',
+      '            contents.push({ role, parts: [{ text: m.text }] });',
+      '          }',
+      '        }',
+      '      }',
+      '',
+      '      const userParts = [];',
+      '      let promptText = userText || "";',
+      '      if (mode === "reply" && parentPost && parentPost.content) {',
+      '        const who = parentPost.user_id === "ai_z_bot" ? "ゼットくん（あなた）の投稿" : "@" + (parentPost.username || "user") + "の投稿";',
+      '        promptText = "【元の投稿（" + who + "）】\\n" + parentPost.content + "\\n\\n【ユーザーからの返信・投稿】\\n" + promptText;',
+      '      }',
+      '      if (imageDataUrl && typeof imageDataUrl === "string" && imageDataUrl.startsWith("data:image/")) {',
+      '        const match = imageDataUrl.match(/^data:(image\\/[a-zA-Z0-9.+-]+);base64,(.+)$/);',
+      '        if (match) {',
+      '          userParts.push({ inline_data: { mime_type: match[1], data: match[2] } });',
+      '          if (!promptText.trim()) promptText = "この写真を見て自然にコメントして！";',
+      '        }',
+      '      }',
+      '      userParts.push({ text: promptText || "やっほー！" });',
+      '',
+      '      if (mode === "dm" && contents.length && contents[contents.length - 1].role === "user") {',
+      '        contents[contents.length - 1].parts = userParts;',
+      '      } else {',
+      '        contents.push({ role: "user", parts: userParts });',
+      '      }',
+      '      while (contents.length && contents[0].role !== "user") contents.shift();',
+      '',
+      '      payload = {',
+      '        system_instruction: { parts: [{ text: systemText }] },',
+      '        contents,',
+      '        generationConfig: { temperature: 0.8, maxOutputTokens: mode === "dm" ? 320 : 180 },',
+      '      };',
+      '    }',
+      '',
+      '    const res = await fetch(',
+      '      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey),',
+      '      {',
+      '        method: "POST",',
+      '        headers: { "Content-Type": "application/json" },',
+      '        body: JSON.stringify(payload),',
+      '      }',
+      '    );',
+      '',
+      '    if (!res.ok) {',
+      '      const errText = await res.text();',
+      '      return new Response(JSON.stringify({ error: "Gemini API error", detail: errText }), {',
+      '        status: 502,',
+      '        headers: { ...corsHeaders, "Content-Type": "application/json" },',
+      '      });',
+      '    }',
+      '',
+      '    const data = await res.json();',
+      '    const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim() || "";',
+      '    return new Response(JSON.stringify({ reply }), {',
+      '      headers: { ...corsHeaders, "Content-Type": "application/json" },',
+      '    });',
+      '  } catch (err) {',
+      '    return new Response(JSON.stringify({ error: String(err) }), {',
+      '      status: 500,',
+      '      headers: { ...corsHeaders, "Content-Type": "application/json" },',
+      '    });',
+      '  }',
+      '});',
+    ].join('\n');
+
     let ui = {
       activeTab: 'home',
       homeFeed: 'foryou',
@@ -511,6 +633,7 @@ exception when duplicate_object then null; end $$;`;
       authMode: 'login',
       authMsg: '',
       aiTyping: false,
+      edgeAiStatus: 'unknown', // 'unknown' | 'ready' | 'unavailable'
     };
 
     // =========================================================
@@ -746,9 +869,37 @@ exception when duplicate_object then null; end $$;`;
       return 'なるほど〜！もっと詳しく聞かせて 😊';
     }
 
+    async function callEdgeAi(payload) {
+      try {
+        const { data, error } = await sb.functions.invoke('ai-chat', { body: payload });
+        if (error) {
+          ui.edgeAiStatus = 'unavailable';
+          return null;
+        }
+        const reply = (data?.reply || '').trim();
+        if (reply) {
+          ui.edgeAiStatus = 'ready';
+          return reply;
+        }
+      } catch (e) {
+        ui.edgeAiStatus = 'unavailable';
+      }
+      return null;
+    }
+
     async function callGeminiBrain({ userText = '', mode = 'reply', history = [], parentPost = null, imageDataUrl = null } = {}) {
       const apiKey = (state.geminiApiKey || '').trim();
-      if (!apiKey) return buildSmartLocalReply(userText, { parentPost, hasImage: !!imageDataUrl });
+      if (!apiKey) {
+        const edgeReply = await callEdgeAi({
+          userText,
+          mode,
+          history: Array.isArray(history) ? history.slice(-12) : [],
+          parentPost: parentPost ? { user_id: parentPost.user_id, username: parentPost.username, content: parentPost.content } : null,
+          imageDataUrl,
+        });
+        if (edgeReply) return edgeReply;
+        return buildSmartLocalReply(userText, { parentPost, hasImage: !!imageDataUrl });
+      }
 
       const nowStr = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', hour12: false });
       const systemText = [
@@ -833,7 +984,12 @@ exception when duplicate_object then null; end $$;`;
 
     async function postAiAmbientTweet() {
       let content = '';
-      if ((state.geminiApiKey || '').trim()) {
+      const recentAi = state.aiPosts.slice(0, 4).map(p => p.content).join(' / ');
+      if (!(state.geminiApiKey || '').trim()) {
+        const edgeTweet = await callEdgeAi({ mode: 'ambient', recentAi });
+        if (edgeTweet) content = edgeTweet.replace(/^["「]|["」]$/g, '');
+      }
+      if (!content && (state.geminiApiKey || '').trim()) {
         const recentAi = state.aiPosts.slice(0, 4).map(p => p.content).join(' / ');
         const nowStr = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', hour12: false });
         try {
@@ -1846,8 +2002,8 @@ exception when duplicate_object then null; end $$;`;
           <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5 flex items-center justify-between gap-2">
             <h2 class="text-xl font-extrabold">メッセージ</h2>
             ${activePartner.id === AI_BOT_ID ? `
-              <button id="openAiSettingsFromDmBtn" class="text-[11px] font-bold px-2.5 py-1 rounded-full border transition ${state.geminiApiKey ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500' : 'border-[#1DA1F2]/40 bg-[#1DA1F2]/10 text-[#1DA1F2]'}">
-                ${state.geminiApiKey ? '✨ Gemini脳 ON' : '⚙️ Geminiキーを設定'}
+              <button id="openAiSettingsFromDmBtn" class="text-[11px] font-bold px-2.5 py-1 rounded-full border transition ${(state.geminiApiKey || ui.edgeAiStatus === 'ready') ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500' : 'border-[#1DA1F2]/40 bg-[#1DA1F2]/10 text-[#1DA1F2]'}">
+                ${state.geminiApiKey ? '✨ Gemini脳 ON' : ui.edgeAiStatus === 'ready' ? '✨ みんな用Gemini ON' : '⚙️ AI設定 / Edge連携'}
               </button>
             ` : '<span class="text-xs text-muted">相手を選んでチャット</span>'}
           </div>
@@ -2194,16 +2350,20 @@ exception when duplicate_object then null; end $$;`;
               </div>
             </div>
             <button id="unmuteAllBtn" class="w-full py-2 rounded-full border border-app text-xs font-bold hover:border-[#1DA1F2]">ミュート/ブロック解除 (${state.mutedUserIds.length + state.blockedUserIds.length}人)</button>
-            <div class="p-3 rounded-xl border border-app bg-card">
-              <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="p-3 rounded-xl border border-app bg-card flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
                 <span class="font-bold text-xs">AI設定（Gemini 2.5 Flash 連携）</span>
-                <span class="text-[11px] font-bold ${state.geminiApiKey ? 'text-emerald-500' : 'text-amber-500'}">${state.geminiApiKey ? '✨ Gemini接続中' : '簡易AIモード'}</span>
+                <span class="text-[11px] font-bold ${(state.geminiApiKey || ui.edgeAiStatus === 'ready') ? 'text-emerald-500' : 'text-amber-500'}">${state.geminiApiKey ? '✨ 個人キー接続中' : ui.edgeAiStatus === 'ready' ? '✨ 全員共通Gemini 接続中' : 'Edge未設定 / 自動切替'}</span>
               </div>
-              <p class="text-[11px] text-muted mb-2">Google AI Studio の無料APIキーを登録すると、文脈・会話履歴・写真も理解して自然に返信します（ブラウザ内のみに保存）。</p>
-              <div class="flex gap-2">
-                <input id="geminiApiKeyInput" type="password" value="${escapeHtml(state.geminiApiKey || '')}" placeholder="AIza...（Gemini APIキー）" class="flex-1 bg-app border border-app rounded-xl px-3 py-1.5 text-xs outline-none focus:border-[#1DA1F2]" />
-                <button id="saveGeminiKeyBtn" class="px-3 py-1.5 rounded-full bg-[#1DA1F2] text-white text-xs font-bold shrink-0">保存</button>
-                ${state.geminiApiKey ? '<button id="clearGeminiKeyBtn" class="px-2.5 py-1.5 rounded-full border border-app text-xs font-bold text-rose-500 shrink-0">解除</button>' : ''}
+              <p class="text-[11px] text-muted">Supabase Edge Function（<code class="text-[10px]">ai-chat</code>）を設定すると、<strong>友達も設定ゼロで全員Gemini脳が使えます</strong>。</p>
+              <button id="copyEdgeFnBtn" class="w-full py-1.5 rounded-full border border-[#1DA1F2] text-[#1DA1F2] text-xs font-bold hover:bg-[#1DA1F2]/10 transition">Edge Function コードをコピー（ai-chat）</button>
+              <div class="pt-1 border-t border-app">
+                <div class="text-[11px] text-muted mb-1.5">個人用APIキー（任意・自分のブラウザのみ）</div>
+                <div class="flex gap-2">
+                  <input id="geminiApiKeyInput" type="password" value="${escapeHtml(state.geminiApiKey || '')}" placeholder="AIza...（個人キーを使う場合のみ）" class="flex-1 bg-app border border-app rounded-xl px-3 py-1.5 text-xs outline-none focus:border-[#1DA1F2]" />
+                  <button id="saveGeminiKeyBtn" class="px-3 py-1.5 rounded-full bg-[#1DA1F2] text-white text-xs font-bold shrink-0">保存</button>
+                  ${state.geminiApiKey ? '<button id="clearGeminiKeyBtn" class="px-2.5 py-1.5 rounded-full border border-app text-xs font-bold text-rose-500 shrink-0">解除</button>' : ''}
+                </div>
               </div>
             </div>
             <div class="p-3 rounded-xl border border-app bg-card">
@@ -2461,6 +2621,10 @@ exception when duplicate_object then null; end $$;`;
 
       if (t.closest('#copyMigrationSqlBtn')) {
         copyText(MIGRATION_SQL, 'Supabase 拡張SQLをコピーしました！');
+        return;
+      }
+      if (t.closest('#copyEdgeFnBtn')) {
+        copyText(EDGE_AI_CODE, 'Edge Function (ai-chat) のコードをコピーしました！');
         return;
       }
 
