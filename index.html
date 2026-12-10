@@ -58,7 +58,7 @@
 </div>
 
 <script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.74.0';
 
 // TODO: Supabase の Project Settings > API にある値に書き換える（anon key のみ。service_role は絶対に入れない）
 const SUPABASE_URL = 'https://mjhdsekhnkcqkgriibnj.supabase.co';
@@ -117,7 +117,7 @@ async function load() {
     .limit(50);
   if (error) {
     console.error(error);
-    $('timeline').replaceChildren(el('p', 'msg pad', '読み込めませんでした。URL・キー・テーブル設定を確認してください。'));
+    $('timeline').replaceChildren(el('p', 'msg pad', '読み込めませんでした: ' + (error.message || '') + ' ' + (error.code || '')));
     return;
   }
   render(data);
