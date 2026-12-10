@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Z</title>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0f1419;color:#e7e9ea;margin:0;display:flex;justify-content:center}
+  .container{width:100%;max-width:600px;border:1px solid #2f3336;border-top:0;border-bottom:0;min-height:100vh;box-sizing:border-box}
+  header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-size:20px;font-weight:bold;border-bottom:1px solid #2f3336}
+  .box{padding:16px;border-bottom:1px solid #2f3336}
+  input,textarea{display:block;width:100%;box-sizing:border-box;background:transparent;border:1px solid #2f3336;border-radius:8px;color:#e7e9ea;font:inherit;font-size:16px;padding:8px 10px;margin-bottom:8px}
+  textarea{border:none;padding:0;resize:none;outline:none}
+  :focus-visible{outline:2px solid #1d9bf0;outline-offset:2px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .btn{background:#1d9bf0;color:#fff;border:none;padding:8px 16px;border-radius:20px;font-weight:bold;cursor:pointer}
+  .btn:hover{background:#1a8cd8}
+  .btn:disabled{opacity:.5;cursor:default}
+  .ghost{background:transparent;color:#e7e9ea;border:1px solid #536471;padding:6px 14px;border-radius:20px;cursor:pointer;font-size:14px}
+  .muted{color:#71767b;font-size:13px}
+  .msg{margin:8px 0 0;font-size:14px;color:#f4a261;min-height:1em}
+  .pad{padding:16px}
+  .tweet{padding:12px 16px;border-bottom:1px solid #2f3336}
+  .tweet-head{display:flex;gap:8px;align-items:baseline;margin-bottom:4px}
+  .tweet-user{font-weight:bold}
+  .tweet-content{word-break:break-all;white-space:pre-wrap;line-height:1.5}
+  .acts{display:flex;gap:16px;margin-top:8px}
+  .act{background:none;border:none;color:#71767b;cursor:pointer;font-size:14px;padding:4px 0}
+  .act:hover{color:#e7e9ea}
+  .act.on{color:#f91880}
+</style>
+</head>
+<body>
+<div class="container">
+  <header><span>Z</span><button id="logoutBtn" class="ghost" hidden>ログアウト</button></header>
+
+  <section id="authBox" class="box" hidden>
+    <input id="email" type="email" placeholder="メールアドレス" autocomplete="email" aria-label="メールアドレス">
+    <input id="password" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password" aria-label="パスワード">
+    <input id="username" maxlength="20" placeholder="表示名（新規登録のときだけ）" aria-label="表示名">
+    <div class="row">
+      <button id="signupBtn" class="ghost">新規登録</button>
+      <button id="loginBtn" class="btn">ログイン</button>
+    </div>
+    <p id="authMsg" class="msg" role="status"></p>
+  </section>
+
+  <section id="postBox" class="box" hidden>
+    <textarea id="content" rows="3" maxlength="280" placeholder="いまどうしてる？" aria-label="ポスト本文"></textarea>
+    <div class="row">
+      <span id="count" class="muted">0/280</span>
+      <button id="submitBtn" class="btn" disabled>ポストする</button>
+    </div>
+    <p id="postMsg" class="msg" role="status"></p>
+  </section>
+
+  <div id="timeline"></div>
+</div>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+
+// TODO: Supabase の Project Settings > API にある値に書き換える（anon key のみ。service_role は絶対に入れない）
+const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const $ = id => document.getElementById(id);
+let me = null, timer = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function render(posts) {
+  const tl = $('timeline');
+  tl.replaceChildren();
+  if (!posts.length) {
+    tl.append(el('p', 'muted pad', 'まだポストがありません。最初の1件を投稿しよう。'));
+    return;
+  }
+  for (const p of posts) {
+    const likes = p.likes || [];
+    const liked = !!me && likes.some(l => l.user_id === me.id);
+    const card = el('div', 'tweet');
+    card.dataset.id = p.id;
+
+    const head = el('div', 'tweet-head');
+    head.append(
+      el('span', 'tweet-user', '@' + p.username),
+      el('span', 'muted', new Date(p.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))
+    );
+
+    const acts = el('div', 'acts');
+    const like = el('button', 'act' + (liked ? ' on' : ''), (liked ? '♥ ' : '♡ ') + likes.length);
+    like.dataset.act = 'like';
+    like.dataset.liked = liked;
+    like.setAttribute('aria-label', liked ? 'いいねを取り消す' : 'いいねする');
+    acts.append(like);
+    if (me && p.user_id === me.id) {
+      const del = el('button', 'act', '削除');
+      del.dataset.act = 'del';
+      acts.append(del);
+    }
+    card.append(head, el('div', 'tweet-content', p.content), acts);
+    tl.append(card);
+  }
+}
+
+async function load() {
+  const { data, error } = await sb.from('posts')
+    .select('id,user_id,username,content,created_at,likes(user_id)')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) {
+    console.error(error);
+    $('timeline').replaceChildren(el('p', 'msg pad', '読み込めませんでした。URL・キー・テーブル設定を確認してください。'));
+    return;
+  }
+  render(data);
+}
+const reload = () => { clearTimeout(timer); timer = setTimeout(load, 200); };
+
+// --- 認証 ---
+function applyUser(session) {
+  me = session?.user || null;
+  $('authBox').hidden = !!me;
+  $('postBox').hidden = !me;
+  $('logoutBtn').hidden = !me;
+  load();
+}
+sb.auth.onAuthStateChange((_e, session) => applyUser(session));
+
+$('loginBtn').onclick = async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  $('authMsg').textContent = error ? 'ログインできませんでした。メールアドレスとパスワードを確認してください。' : '';
+};
+$('signupBtn').onclick = async () => {
+  const username = $('username').value.trim();
+  if (username.length < 2) { $('authMsg').textContent = '表示名を2文字以上で入力してください。'; return; }
+  const { data, error } = await sb.auth.signUp({
+    email: $('email').value.trim(), password: $('password').value, options: { data: { username } }
+  });
+  if (error) { $('authMsg').textContent = '登録できませんでした: ' + error.message; return; }
+  $('authMsg').textContent = data.session ? '' : '確認メールを送りました。メール内のリンクを開いてからログインしてください。';
+};
+$('logoutBtn').onclick = () => sb.auth.signOut();
+
+// --- 投稿 ---
+function updateCount() {
+  const v = $('content').value;
+  $('count').textContent = v.length + '/280';
+  $('submitBtn').disabled = v.trim().length === 0;
+}
+$('content').addEventListener('input', updateCount);
+$('submitBtn').onclick = async () => {
+  const content = $('content').value.trim();
+  if (!content) return;
+  $('submitBtn').disabled = true;
+  const { error } = await sb.from('posts').insert({ content });
+  if (error) {
+    console.error(error);
+    $('postMsg').textContent = '投稿できませんでした。時間をおいてもう一度試してください。';
+  } else {
+    $('content').value = '';
+    $('postMsg').textContent = '';
+    load();
+  }
+  updateCount();
+};
+
+// --- いいね・削除 ---
+$('timeline').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  if (!me) { $('authMsg').textContent = 'ログインするとできます。'; window.scrollTo(0, 0); return; }
+  const id = btn.closest('.tweet').dataset.id;
+  btn.disabled = true;
+  let res;
+  if (btn.dataset.act === 'like') {
+    res = btn.dataset.liked === 'true'
+      ? await sb.from('likes').delete().match({ post_id: id, user_id: me.id })
+      : await sb.from('likes').insert({ post_id: id });
+  } else if (confirm('このポストを削除しますか？')) {
+    res = await sb.from('posts').delete().eq('id', id);
+  }
+  if (res?.error) console.error(res.error);
+  load();
+});
+
+// --- リアルタイム反映 ---
+sb.channel('z-feed')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, reload)
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, reload)
+  .subscribe();
+</script>
+</body>
+</html>
