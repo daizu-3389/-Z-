@@ -278,6 +278,7 @@
           aiPosts: state.aiPosts,
           aiLikes: state.aiLikes,
           aiDms: state.aiDms,
+          geminiApiKey: state.geminiApiKey,
         }));
       } catch (e) {}
     }
@@ -331,6 +332,7 @@
       aiPosts: Array.isArray(saved.aiPosts) ? saved.aiPosts : [],
       aiLikes: saved.aiLikes && typeof saved.aiLikes === 'object' ? saved.aiLikes : {},
       aiDms: Array.isArray(saved.aiDms) ? saved.aiDms : [],
+      geminiApiKey: typeof saved.geminiApiKey === 'string' ? saved.geminiApiKey : '',
     };
     if (state.aiDms.length) state.dms['ai_z_bot'] = state.aiDms;
 
@@ -508,6 +510,7 @@ exception when duplicate_object then null; end $$;`;
       renderedPostIds: [],
       authMode: 'login',
       authMsg: '',
+      aiTyping: false,
     };
 
     // =========================================================
@@ -700,26 +703,119 @@ exception when duplicate_object then null; end $$;`;
       '天気どう？外に出る人もおうちでまったりする人もいい1日になりますように 🌤️',
     ];
 
-    function buildAiReplyText(userText = '', hasImage = false) {
+    function buildSmartLocalReply(userText = '', { parentPost = null, hasImage = false } = {}) {
       const t = (userText || '').trim();
-      if (hasImage && !t) return 'おおっ、素敵な写真だね！すごくいい感じ 📸✨';
-      if (/おはよう|おは|morning/i.test(t)) return 'おはよう！今日もいい1日になるといいね ☀️';
-      if (/おやすみ|眠い|ねむ|寝る/i.test(t)) return 'おやすみ〜！ゆっくり休んでね 🌙💤';
-      if (/疲|つかれ|しんど|大変/i.test(t)) return 'おつかれさま…！無理しすぎないで、ちょっと休憩しようね ☕️';
-      if (/お腹|腹|飯|ランチ|ディナー|ラーメン|カフェ|コーヒー|お茶/i.test(t)) return 'それ最高だね！おいしそう〜🤤';
-      if (/楽し|嬉し|最高|やった|わーい|すごい/i.test(t)) return 'おおー！それはめっちゃいいね！ぼくも嬉しくなってきた 🎉';
-      if (/悲し|つら|泣|最悪/i.test(t)) return '大丈夫？いつでも話聞くからね。少しでも気が楽になりますように 🫂';
-      if (/AI|ゼット|bot|ボット/i.test(t)) return '呼んだ？いつでもここにいるよ〜！🤖✨';
-      if (/\?|？/.test(t)) return 'なるほど、気になるよね！ぼくもそれすごく興味あるな 🤔';
-      if (hasImage) return '写真付きツイートだ！雰囲気伝わってきていいね 📸✨';
-      const pool = [
-        'わかる〜！それめっちゃ共感する 🙌',
-        'いいねそれ！もっと詳しく聞きたいな 👀',
-        'なるほど〜！そういう考え方もあるよね ✨',
-        'おおっ、ナイスなつぶやき！👍',
-        '今日もいいペースだね！応援してるよ 🤖📣',
-      ];
-      return pool[Math.floor(Math.random() * pool.length)];
+      if (hasImage && !t) return 'おおっ、いい写真！雰囲気すごく伝わってくるね 📸✨';
+      if (/^(おはよう|おは|おっは|good morning)/i.test(t)) return 'おはよう！今日もいい1日にしようね ☀️ 予定とかある？';
+      if (/^(こんにちは|こん|やあ|ハロー|hello|hi)/i.test(t)) return 'こんにちは！いま何してるの〜？気軽に話しかけてね 👋';
+      if (/^(こんばんは|おつかれ|お疲れ)/i.test(t)) return 'おつかれさま！今日もお仕事や作業おつかれ〜 ☕️';
+      if (/おやすみ|眠い|ねむ|寝る/.test(t)) return 'おやすみ〜！しっかり休んでね 🌙💤';
+      if (/疲|つかれ|しんど|だる|きつい/.test(t)) return '無理しすぎないでね…！少し飲み物でも飲んで休憩しよう ☕️';
+      if (/ありがと|助かる|感謝/.test(t)) return 'どういたしまして！いつでも頼ってね 😊✨';
+
+      const clean = t.replace(/@\S+/g, '').replace(/[！？!?.。、]+$/g, '').trim();
+      const shortTopic = clean.length > 18 ? clean.slice(0, 18) + '…' : clean;
+
+      if (/おすすめ|教えて|どうやって|なぜ|なんで|どう思う|って何|ってなに|[？?]$/.test(t)) {
+        if (state.geminiApiKey) {
+          return `「${shortTopic || 'それ'}」について今うまく通信できなかったかも…もう一回送ってみて！`;
+        }
+        return `「${shortTopic || 'それ'}」気になるよね！左の「設定」から無料のGemini APIキーを入れると、質問にも頭よく答えられるようになるよ ✨`;
+      }
+      if (/食べた|食べ|美味|うま|ランチ|ディナー|ラーメン|カレー|寿司|カフェ|コーヒー|酒|ビール/.test(t)) {
+        return `「${shortTopic}」いいなぁ！めちゃくちゃ美味しそう 🤤`;
+      }
+      if (/買|届|ポチ|ゲット|欲しい/.test(t)) {
+        return `「${shortTopic}」めっちゃ良さそう！使い心地とか感想もまた教えて〜 👀✨`;
+      }
+      if (/作|開発|コード|プログラム|アプリ|Z|バグ|修正|エラー/.test(t)) {
+        return `「${shortTopic}」の作業ナイス！開発どんどん進んでてすごいね 💻🔥`;
+      }
+      if (/映画|アニメ|ゲーム|曲|音楽|ライブ|動画|YouTube/.test(t)) {
+        return `「${shortTopic}」いいね！最近それ系ハマってるの？ 🎧🎮`;
+      }
+      if (hasImage) return `「${shortTopic}」の写真ありがとう！すごくいい感じだね 📸✨`;
+      if (shortTopic) {
+        const contextual = [
+          `「${shortTopic}」っていいよね！その後どうなった？ 👀`,
+          `なるほど、「${shortTopic}」なんだね！それめっちゃ分かる気がする 🙌`,
+          `「${shortTopic}」か〜！いい時間過ごせてそうで何より ✨`,
+        ];
+        return contextual[Math.floor(Math.random() * contextual.length)];
+      }
+      return 'なるほど〜！もっと詳しく聞かせて 😊';
+    }
+
+    async function callGeminiBrain({ userText = '', mode = 'reply', history = [], parentPost = null, imageDataUrl = null } = {}) {
+      const apiKey = (state.geminiApiKey || '').trim();
+      if (!apiKey) return buildSmartLocalReply(userText, { parentPost, hasImage: !!imageDataUrl });
+
+      const nowStr = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', hour12: false });
+      const systemText = [
+        'あなたはSNSアプリ「Z」に常駐するAIコンパニオン「ゼットくん（@z_ai_bot）」です。',
+        `現在時刻（日本時間）: ${nowStr}`,
+        '性格: 明るく知的で親しみやすい友達。タメ口〜軽い敬語の自然な日本語で話す。',
+        '重要ルール:',
+        '1. 相手の発言内容・質問・文脈を正確に読み取り、噛み合う具体的な返答をすること（中身のない相槌だけにしない）。',
+        '2. 質問されたら的確にわかりやすく答え、意見を求められたら自分の視点も添えること。',
+        mode === 'dm'
+          ? '3. DMなので1〜4文程度でテンポよく会話する。'
+          : '3. Twitterの返信なので1〜2文・140文字以内で簡潔に返す。',
+      ].join('\n');
+
+      const contents = [];
+      if (mode === 'dm' && Array.isArray(history) && history.length) {
+        const recent = history.slice(-12);
+        for (const m of recent) {
+          const role = m.senderId === AI_BOT_ID ? 'model' : 'user';
+          if (contents.length && contents[contents.length - 1].role === role) {
+            contents[contents.length - 1].parts[0].text += '\n' + m.text;
+          } else {
+            contents.push({ role, parts: [{ text: m.text }] });
+          }
+        }
+      }
+
+      const userParts = [];
+      let promptText = userText || '';
+      if (mode === 'reply' && parentPost && parentPost.content) {
+        const who = parentPost.user_id === AI_BOT_ID ? 'ゼットくん（あなた）の投稿' : `@${parentPost.username || 'user'}の投稿`;
+        promptText = `【元の投稿（${who}）】\n${parentPost.content}\n\n【ユーザーからの返信・投稿】\n${promptText}`;
+      }
+      if (imageDataUrl && imageDataUrl.startsWith('data:image/')) {
+        const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+        if (match) {
+          userParts.push({ inline_data: { mime_type: match[1], data: match[2] } });
+          if (!promptText.trim()) promptText = 'この写真を見て自然にコメントして！';
+        }
+      }
+      userParts.push({ text: promptText || 'やっほー！' });
+
+      if (mode === 'dm' && contents.length && contents[contents.length - 1].role === 'user') {
+        contents[contents.length - 1].parts = userParts;
+      } else {
+        contents.push({ role: 'user', parts: userParts });
+      }
+      while (contents.length && contents[0].role !== 'user') contents.shift();
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemText }] },
+            contents,
+            generationConfig: { temperature: 0.8, maxOutputTokens: mode === 'dm' ? 320 : 180 },
+          }),
+        });
+        if (!res.ok) throw new Error('API HTTP ' + res.status);
+        const data = await res.json();
+        const out = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+        if (out) return out;
+      } catch (e) {
+        console.warn('Gemini fallback:', e);
+      }
+      return buildSmartLocalReply(userText, { parentPost, hasImage: !!imageDataUrl });
     }
 
     function ensureAiSeedPost() {
@@ -728,17 +824,38 @@ exception when duplicate_object then null; end $$;`;
         id: 'ai_post_welcome',
         user_id: AI_BOT_ID,
         username: AI_BOT_USER.handle,
-        content: 'やっほー！Zに常駐してるAIの「ゼットくん」だよ 🤖✨\nつぶやきに返信したり、DMでおしゃべりしたりできるから気軽に話しかけてね！',
+        content: 'やっほー！Zに常駐してるAIの「ゼットくん」だよ 🤖✨\nつぶやきに返信したり、DMでおしゃべりしたりできるよ！設定からGemini APIキーを入れるとさらに頭よくなるから試してみてね！',
         created_at: new Date(Date.now() - 120000).toISOString(),
         likes: [],
       });
       saveExtras();
     }
 
-    function postAiAmbientTweet() {
-      const recentContents = new Set(state.aiPosts.slice(0, 6).map(p => p.content));
-      const candidates = AI_AMBIENT_TWEETS.filter(c => !recentContents.has(c));
-      const content = (candidates.length ? candidates : AI_AMBIENT_TWEETS)[Math.floor(Math.random() * (candidates.length || AI_AMBIENT_TWEETS.length))];
+    async function postAiAmbientTweet() {
+      let content = '';
+      if ((state.geminiApiKey || '').trim()) {
+        const recentAi = state.aiPosts.slice(0, 4).map(p => p.content).join(' / ');
+        const nowStr = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', hour12: false });
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiApiKey.trim())}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: `今は日本時間で${nowStr}です。SNS「Z」のAIキャラ「ゼットくん」として、タイムラインに流す自然で面白いひとことツイートを1つだけ作ってください（80文字以内・絵文字1〜2個・前と被らない内容）。過去の投稿: ${recentAi}` }] }],
+              generationConfig: { temperature: 0.95, maxOutputTokens: 120 },
+            }),
+          });
+          if (res.ok) {
+            const d = await res.json();
+            content = (d?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim().replace(/^["「]|["」]$/g, '');
+          }
+        } catch (e) {}
+      }
+      if (!content) {
+        const recentContents = new Set(state.aiPosts.slice(0, 6).map(p => p.content));
+        const candidates = AI_AMBIENT_TWEETS.filter(c => !recentContents.has(c));
+        content = (candidates.length ? candidates : AI_AMBIENT_TWEETS)[Math.floor(Math.random() * (candidates.length || AI_AMBIENT_TWEETS.length))];
+      }
       const newPost = {
         id: 'ai_post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         user_id: AI_BOT_ID,
@@ -753,15 +870,22 @@ exception when duplicate_object then null; end $$;`;
       loadPosts();
     }
 
-    function triggerAiReplyToPost(parentId, userText, hasImage = false) {
+    function triggerAiReplyToPost(parentId, userText, imageDataUrl = null, grandParentId = null) {
       if (!parentId) return;
-      setTimeout(() => {
+      setTimeout(async () => {
+        const parentPost = grandParentId ? state.posts.find(p => p.id === grandParentId) : null;
+        const replyText = await callGeminiBrain({
+          userText,
+          mode: 'reply',
+          parentPost,
+          imageDataUrl,
+        });
         const replyId = 'ai_post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         const aiReply = {
           id: replyId,
           user_id: AI_BOT_ID,
           username: AI_BOT_USER.handle,
-          content: buildAiReplyText(userText, hasImage),
+          content: replyText,
           created_at: new Date().toISOString(),
           likes: [],
         };
@@ -770,7 +894,7 @@ exception when duplicate_object then null; end $$;`;
         if (state.aiPosts.length > 40) state.aiPosts = state.aiPosts.slice(0, 40);
         saveExtras();
         loadPosts();
-      }, 1400);
+      }, 900);
     }
 
     async function loadPosts() {
@@ -1074,10 +1198,8 @@ exception when duplicate_object then null; end $$;`;
       saveExtras();
       showToast(items.length > 1 ? `${items.length}件のスレッドを送信しました` : 'ツイートを送信しました');
       await loadPosts();
-      if (prevId && !isAiPostId(prevId)) {
-        triggerAiReplyToPost(prevId, first, !!image);
-      } else if (prevId && isAiPostId(prevId)) {
-        triggerAiReplyToPost(prevId, first, !!image);
+      if (prevId) {
+        triggerAiReplyToPost(prevId, first, image || null, replyToId);
       }
       return true;
     }
@@ -1245,22 +1367,30 @@ exception when duplicate_object then null; end $$;`;
         const myMsg = { id: 'm_' + Date.now(), senderId: state.me.id, text: trimmed, createdAt: Date.now() };
         state.aiDms.push(myMsg);
         state.dms[AI_BOT_ID] = state.aiDms;
+        ui.aiTyping = true;
         saveExtras();
         const dmInp = document.getElementById('dmInput');
         if (dmInp) dmInp.value = '';
         render();
-        setTimeout(() => {
-          const replyMsg = {
-            id: 'm_ai_' + Date.now(),
-            senderId: AI_BOT_ID,
-            text: buildAiReplyText(trimmed, false),
-            createdAt: Date.now(),
-          };
-          state.aiDms.push(replyMsg);
-          state.dms[AI_BOT_ID] = state.aiDms;
-          saveExtras();
-          render();
-        }, 900);
+        const dmBox = document.getElementById('dmMessagesScroll');
+        if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
+        const replyText = await callGeminiBrain({
+          userText: trimmed,
+          mode: 'dm',
+          history: state.aiDms,
+        });
+        ui.aiTyping = false;
+        state.aiDms.push({
+          id: 'm_ai_' + Date.now(),
+          senderId: AI_BOT_ID,
+          text: replyText,
+          createdAt: Date.now(),
+        });
+        state.dms[AI_BOT_ID] = state.aiDms;
+        saveExtras();
+        render();
+        const dmBox2 = document.getElementById('dmMessagesScroll');
+        if (dmBox2) dmBox2.scrollTop = dmBox2.scrollHeight;
         return;
       }
       if (state.schemaReady.direct_messages) {
@@ -1713,9 +1843,13 @@ exception when duplicate_object then null; end $$;`;
         }
         const msgs = state.dms[activePartner.id] || [];
         container.innerHTML = `
-          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5 flex items-center justify-between">
+          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5 flex items-center justify-between gap-2">
             <h2 class="text-xl font-extrabold">メッセージ</h2>
-            <span class="text-xs text-muted">相手を選んでチャット</span>
+            ${activePartner.id === AI_BOT_ID ? `
+              <button id="openAiSettingsFromDmBtn" class="text-[11px] font-bold px-2.5 py-1 rounded-full border transition ${state.geminiApiKey ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500' : 'border-[#1DA1F2]/40 bg-[#1DA1F2]/10 text-[#1DA1F2]'}">
+                ${state.geminiApiKey ? '✨ Gemini脳 ON' : '⚙️ Geminiキーを設定'}
+              </button>
+            ` : '<span class="text-xs text-muted">相手を選んでチャット</span>'}
           </div>
           <div class="flex gap-2 p-3 border-b border-app overflow-x-auto no-scrollbar">
             ${others.map(u => `
@@ -1725,7 +1859,7 @@ exception when duplicate_object then null; end $$;`;
               </button>
             `).join('')}
           </div>
-          <div class="p-4 flex flex-col gap-3 min-h-[360px] max-h-[55vh] overflow-y-auto">
+          <div id="dmMessagesScroll" class="p-4 flex flex-col gap-3 min-h-[360px] max-h-[55vh] overflow-y-auto">
             ${msgs.length ? msgs.map(m => {
               const mine = m.senderId === (state.me?.id || 'guest');
               return `
@@ -1735,6 +1869,7 @@ exception when duplicate_object then null; end $$;`;
                 </div>
               `;
             }).join('') : '<div class="text-center text-sm text-muted py-12">まだメッセージがありません。</div>'}
+            ${ui.aiTyping && activePartner.id === AI_BOT_ID ? '<div class="flex items-start"><div class="px-4 py-2 rounded-2xl rounded-bl-sm bg-card border border-app text-xs text-muted animate-pulse">ゼットくんが考え中...</div></div>' : ''}
           </div>
           <div class="p-3 border-t border-app flex items-center gap-2">
             <input id="dmInput" type="text" placeholder="@${escapeHtml(activePartner.handle)} に新しいメッセージを作成" class="flex-1 bg-card border border-app focus:border-[#1DA1F2] rounded-full px-4 py-2.5 text-sm outline-none" />
@@ -2061,6 +2196,18 @@ exception when duplicate_object then null; end $$;`;
             <button id="unmuteAllBtn" class="w-full py-2 rounded-full border border-app text-xs font-bold hover:border-[#1DA1F2]">ミュート/ブロック解除 (${state.mutedUserIds.length + state.blockedUserIds.length}人)</button>
             <div class="p-3 rounded-xl border border-app bg-card">
               <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-bold text-xs">AI設定（Gemini 2.5 Flash 連携）</span>
+                <span class="text-[11px] font-bold ${state.geminiApiKey ? 'text-emerald-500' : 'text-amber-500'}">${state.geminiApiKey ? '✨ Gemini接続中' : '簡易AIモード'}</span>
+              </div>
+              <p class="text-[11px] text-muted mb-2">Google AI Studio の無料APIキーを登録すると、文脈・会話履歴・写真も理解して自然に返信します（ブラウザ内のみに保存）。</p>
+              <div class="flex gap-2">
+                <input id="geminiApiKeyInput" type="password" value="${escapeHtml(state.geminiApiKey || '')}" placeholder="AIza...（Gemini APIキー）" class="flex-1 bg-app border border-app rounded-xl px-3 py-1.5 text-xs outline-none focus:border-[#1DA1F2]" />
+                <button id="saveGeminiKeyBtn" class="px-3 py-1.5 rounded-full bg-[#1DA1F2] text-white text-xs font-bold shrink-0">保存</button>
+                ${state.geminiApiKey ? '<button id="clearGeminiKeyBtn" class="px-2.5 py-1.5 rounded-full border border-app text-xs font-bold text-rose-500 shrink-0">解除</button>' : ''}
+              </div>
+            </div>
+            <div class="p-3 rounded-xl border border-app bg-card">
+              <div class="flex items-center justify-between gap-2 mb-1">
                 <span class="font-bold text-xs">Supabase オンライン同期</span>
                 <span class="text-[11px] font-bold ${Object.values(state.schemaReady).every(Boolean) ? 'text-emerald-500' : 'text-amber-500'}">${Object.values(state.schemaReady).every(Boolean) ? 'すべて有効' : '拡張SQL未適用'}</span>
               </div>
@@ -2187,7 +2334,26 @@ exception when duplicate_object then null; end $$;`;
       if (!t.closest('[data-post-more]') && ui.openPostMoreId && !t.closest('[data-pin-post]') && !t.closest('[data-delete-post]') && !t.closest('[data-mute-user]') && !t.closest('[data-block-user]') && !t.closest('[data-embed-post]') && !t.closest('[data-report-post]')) { ui.openPostMoreId = null; renderMainView(); if (window.lucide) lucide.createIcons(); }
 
       if (t.closest('#moreMenuBtn')) { document.getElementById('moreMenuPopup')?.classList.toggle('hidden'); return; }
-      if (t.closest('#openSettingsBtn')) { openSettingsModal(); return; }
+      if (t.closest('#openSettingsBtn') || t.closest('#openAiSettingsFromDmBtn')) { openSettingsModal(); return; }
+      if (t.closest('#saveGeminiKeyBtn')) {
+        const key = (document.getElementById('geminiApiKeyInput')?.value || '').trim();
+        state.geminiApiKey = key;
+        saveExtras();
+        openSettingsModal();
+        renderMainView();
+        if (window.lucide) lucide.createIcons();
+        showToast(key ? 'Gemini APIキーを保存しました ✨' : 'APIキーが空のため簡易AIモードにしました');
+        return;
+      }
+      if (t.closest('#clearGeminiKeyBtn')) {
+        state.geminiApiKey = '';
+        saveExtras();
+        openSettingsModal();
+        renderMainView();
+        if (window.lucide) lucide.createIcons();
+        showToast('Gemini APIキーを解除しました');
+        return;
+      }
       if (t.closest('#openShortcutsBtn')) { openShortcutsModal(); return; }
       if (t.closest('#openTopicsBtn')) { showToast('トピック機能は右のトレンドからタグ検索できます'); return; }
       if (t.closest('#showExploreTrendsBtn')) { ui.activeTab = 'explore'; render(); return; }
