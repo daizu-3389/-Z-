@@ -1,201 +1,1831 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="theme-light">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Z</title>
-<style>
-  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0f1419;color:#e7e9ea;margin:0;display:flex;justify-content:center}
-  .container{width:100%;max-width:600px;border:1px solid #2f3336;border-top:0;border-bottom:0;min-height:100vh;box-sizing:border-box}
-  header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-size:20px;font-weight:bold;border-bottom:1px solid #2f3336}
-  .box{padding:16px;border-bottom:1px solid #2f3336}
-  input,textarea{display:block;width:100%;box-sizing:border-box;background:transparent;border:1px solid #2f3336;border-radius:8px;color:#e7e9ea;font:inherit;font-size:16px;padding:8px 10px;margin-bottom:8px}
-  textarea{border:none;padding:0;resize:none;outline:none}
-  :focus-visible{outline:2px solid #1d9bf0;outline-offset:2px}
-  .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-  .btn{background:#1d9bf0;color:#fff;border:none;padding:8px 16px;border-radius:20px;font-weight:bold;cursor:pointer}
-  .btn:hover{background:#1a8cd8}
-  .btn:disabled{opacity:.5;cursor:default}
-  .ghost{background:transparent;color:#e7e9ea;border:1px solid #536471;padding:6px 14px;border-radius:20px;cursor:pointer;font-size:14px}
-  .muted{color:#71767b;font-size:13px}
-  .msg{margin:8px 0 0;font-size:14px;color:#f4a261;min-height:1em}
-  .pad{padding:16px}
-  .tweet{padding:12px 16px;border-bottom:1px solid #2f3336}
-  .tweet-head{display:flex;gap:8px;align-items:baseline;margin-bottom:4px}
-  .tweet-user{font-weight:bold}
-  .tweet-content{word-break:break-all;white-space:pre-wrap;line-height:1.5}
-  .acts{display:flex;gap:16px;margin-top:8px}
-  .act{background:none;border:none;color:#71767b;cursor:pointer;font-size:14px;padding:4px 0}
-  .act:hover{color:#e7e9ea}
-  .act.on{color:#f91880}
-</style>
-</head>
-<body>
-<div class="container">
-  <header><span>Z</span><button id="logoutBtn" class="ghost" hidden>ログアウト</button></header>
-
-  <section id="authBox" class="box" hidden>
-    <input id="email" type="email" placeholder="メールアドレス" autocomplete="email" aria-label="メールアドレス">
-    <input id="password" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password" aria-label="パスワード">
-    <input id="username" maxlength="20" placeholder="表示名（新規登録のときだけ）" aria-label="表示名">
-    <div class="row">
-      <button id="signupBtn" class="ghost">新規登録</button>
-      <button id="loginBtn" class="btn">ログイン</button>
-    </div>
-    <p id="authMsg" class="msg" role="status"></p>
-  </section>
-
-  <section id="postBox" class="box" hidden>
-    <textarea id="content" rows="3" maxlength="280" placeholder="いまどうしてる？" aria-label="ポスト本文"></textarea>
-    <div class="row">
-      <span id="count" class="muted">0/280</span>
-      <button id="submitBtn" class="btn" disabled>ポストする</button>
-    </div>
-    <p id="postMsg" class="msg" role="status"></p>
-  </section>
-
-  <div id="timeline"></div>
-</div>
-
-<script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.74.0';
-
-// TODO: Supabase の Project Settings > API にある値に書き換える（anon key のみ。service_role は絶対に入れない）
-const SUPABASE_URL = 'https://mjhdsekhnkcqkgriibnj.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_L-hsvTJjOC0Mp4uXPWWRTQ_NVWg56RZ';
-const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-const $ = id => document.getElementById(id);
-let me = null, timer = null;
-
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-
-function render(posts) {
-  const tl = $('timeline');
-  tl.replaceChildren();
-  if (!posts.length) {
-    tl.append(el('p', 'muted pad', 'まだポストがありません。最初の1件を投稿しよう。'));
-    return;
-  }
-  for (const p of posts) {
-    const likes = p.likes || [];
-    const liked = !!me && likes.some(l => l.user_id === me.id);
-    const card = el('div', 'tweet');
-    card.dataset.id = p.id;
-
-    const head = el('div', 'tweet-head');
-    head.append(
-      el('span', 'tweet-user', '@' + p.username),
-      el('span', 'muted', new Date(p.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))
-    );
-
-    const acts = el('div', 'acts');
-    const like = el('button', 'act' + (liked ? ' on' : ''), (liked ? '♥ ' : '♡ ') + likes.length);
-    like.dataset.act = 'like';
-    like.dataset.liked = liked;
-    like.setAttribute('aria-label', liked ? 'いいねを取り消す' : 'いいねする');
-    acts.append(like);
-    if (me && p.user_id === me.id) {
-      const del = el('button', 'act', '削除');
-      del.dataset.act = 'del';
-      acts.append(del);
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ホーム / Z</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#1DA1F2',
+              hover: '#1A91DA',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root, html.theme-light {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f7f9fa;
+      --bg-hover: rgba(15, 20, 25, 0.03);
+      --border-color: #ebeef0;
+      --text-primary: #0f1419;
+      --text-secondary: #5b7083;
+      --thread-line: #cfd9de;
     }
-    card.append(head, el('div', 'tweet-content', p.content), acts);
-    tl.append(card);
-  }
-}
+    html.theme-dim {
+      --bg-primary: #15202b;
+      --bg-secondary: #192734;
+      --bg-hover: rgba(255, 255, 255, 0.03);
+      --border-color: #38444d;
+      --text-primary: #ffffff;
+      --text-secondary: #8899a6;
+      --thread-line: #3d5466;
+    }
+    html.dark:not(.theme-dim):not(.theme-light) {
+      --bg-primary: #000000;
+      --bg-secondary: #16181c;
+      --bg-hover: rgba(255, 255, 255, 0.03);
+      --border-color: #2f3336;
+      --text-primary: #d9d9d9;
+      --text-secondary: #6e767d;
+      --thread-line: #333639;
+    }
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+    .bg-app { background-color: var(--bg-primary); }
+    .bg-card { background-color: var(--bg-secondary); }
+    .border-app { border-color: var(--border-color); }
+    .text-main { color: var(--text-primary); }
+    .text-muted { color: var(--text-secondary); }
+    .hover-app:hover { background-color: var(--bg-hover); }
+    .thread-line { background-color: var(--thread-line); }
+    .glass-header {
+      background-color: color-mix(in srgb, var(--bg-primary) 90%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes heartPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.38); }
+      100% { transform: scale(1); }
+    }
+    .heart-pop { animation: heartPop 0.28s ease-out; }
+    .fs-sm { font-size: 14px; }
+    .fs-md { font-size: 15px; }
+    .fs-lg { font-size: 17px; }
+  </style>
+</head>
+<body class="bg-app text-main min-h-screen antialiased selection:bg-[#1DA1F2]/25">
+  <div id="app" class="max-w-[1265px] mx-auto flex justify-center min-h-screen">
+    <!-- Left Sidebar (Classic Twitter) -->
+    <header class="hidden sm:flex flex-col justify-between sticky top-0 h-screen px-2 xl:px-3 py-2 w-[78px] xl:w-[275px] shrink-0 border-r border-app">
+      <div class="flex flex-col items-center xl:items-start gap-0.5">
+        <button id="logoBtn" class="p-3 rounded-full hover:bg-[#1DA1F2]/10 transition mb-0.5 flex items-center gap-2.5" title="ホーム">
+          <svg viewBox="0 0 32 32" class="w-8 h-8" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#1DA1F2" fill-opacity="0.14" />
+            <path d="M8.5 9.5h14.5l-11 12.5h11.5" fill="none" stroke="#1DA1F2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M19.5 18.5c2.8 0 4.5 1.5 4.5 3.3 0 1.8-1.7 3.2-4.5 3.2-1.4 0-2.6-.4-3.4-1.1" fill="none" stroke="#1DA1F2" stroke-width="2.4" stroke-linecap="round" />
+          </svg>
+          <span class="hidden xl:inline text-xl font-extrabold tracking-tight text-[#1DA1F2]">Z</span>
+        </button>
 
-async function load() {
-  const { data, error } = await sb.from('posts')
-    .select('id,user_id,username,content,created_at,likes(user_id)')
-    .order('created_at', { ascending: false })
-    .limit(50);
-  if (error) {
-    console.error(error);
-    $('timeline').replaceChildren(el('p', 'msg pad', '読み込めませんでした: ' + (error.message || '') + ' ' + (error.code || '')));
-    return;
-  }
-  render(data);
-}
-const reload = () => { clearTimeout(timer); timer = setTimeout(load, 200); };
+        <nav id="desktopNav" class="flex flex-col gap-0.5 w-full"></nav>
 
-// --- 認証 ---
-function applyUser(session) {
-  me = session?.user || null;
-  $('authBox').hidden = !!me;
-  $('postBox').hidden = !me;
-  $('logoutBtn').hidden = !me;
-  load();
-}
-sb.auth.onAuthStateChange((_e, session) => applyUser(session));
+        <div class="relative w-full">
+          <button id="moreMenuBtn" class="flex items-center justify-center xl:justify-start gap-4 px-3.5 py-2.5 rounded-full hover-app transition w-full font-bold text-main">
+            <i data-lucide="more-horizontal" class="w-6 h-6 border-2 border-current rounded-full p-0.5"></i>
+            <span class="hidden xl:inline text-[18px]">もっと見る</span>
+          </button>
+          <div id="moreMenuPopup" class="hidden absolute left-0 bottom-14 w-60 bg-app border border-app rounded-2xl shadow-xl py-1.5 z-40 text-sm">
+            <button id="openTopicsBtn" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="hash" class="w-4 h-4 text-muted"></i><span>トピック</span></button>
+            <button id="openDraftsModalBtn2" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="file-text" class="w-4 h-4 text-muted"></i><span>下書き・予約ツイート</span></button>
+            <button id="openSettingsBtn" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="settings" class="w-4 h-4 text-muted"></i><span>設定とプライバシー</span></button>
+            <button id="openShortcutsBtn" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="keyboard" class="w-4 h-4 text-muted"></i><span>キーボードショートカット (?)</span></button>
+          </div>
+        </div>
 
-$('loginBtn').onclick = async () => {
-  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
-  $('authMsg').textContent = error ? 'ログインできませんでした。メールアドレスとパスワードを確認してください。' : '';
-};
-$('signupBtn').onclick = async () => {
-  const username = $('username').value.trim();
-  if (username.length < 2) { $('authMsg').textContent = '表示名を2文字以上で入力してください。'; return; }
-  const { data, error } = await sb.auth.signUp({
-    email: $('email').value.trim(), password: $('password').value, options: { data: { username } }
-  });
-  if (error) { $('authMsg').textContent = '登録できませんでした: ' + error.message; return; }
-  $('authMsg').textContent = data.session ? '' : '確認メールを送りました。メール内のリンクを開いてからログインしてください。';
-};
-$('logoutBtn').onclick = () => sb.auth.signOut();
+        <button id="openComposeBtn" class="mt-3 w-12 h-12 xl:w-[90%] xl:h-12 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white font-bold text-[15px] shadow-md shadow-[#1DA1F2]/25 transition flex items-center justify-center gap-2">
+          <i data-lucide="feather" class="w-5 h-5 xl:hidden"></i>
+          <span class="hidden xl:inline">ツイートする</span>
+        </button>
+      </div>
 
-// --- 投稿 ---
-function updateCount() {
-  const v = $('content').value;
-  $('count').textContent = v.length + '/280';
-  $('submitBtn').disabled = v.trim().length === 0;
-}
-$('content').addEventListener('input', updateCount);
-$('submitBtn').onclick = async () => {
-  const content = $('content').value.trim();
-  if (!content) return;
-  $('submitBtn').disabled = true;
-  const { error } = await sb.from('posts').insert({ content });
-  if (error) {
-    console.error(error);
-    $('postMsg').textContent = '投稿できませんでした。時間をおいてもう一度試してください。';
-  } else {
-    $('content').value = '';
-    $('postMsg').textContent = '';
-    load();
-  }
-  updateCount();
-};
+      <!-- Current User / Auth Status -->
+      <div class="flex flex-col gap-1.5 w-full">
+        <div id="syncBadge" class="flex items-center justify-center xl:justify-start gap-2 px-3 py-1.5 rounded-full text-xs text-muted border border-app">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="syncText" class="hidden xl:inline truncate">Supabase 接続中</span>
+        </div>
+        <button id="accountMenuBtn" class="flex items-center justify-center xl:justify-between p-2.5 rounded-full hover-app transition w-full">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="sidebarAvatar" class="w-10 h-10 rounded-full shrink-0 overflow-hidden"></div>
+            <div class="hidden xl:flex flex-col items-start min-w-0">
+              <span id="sidebarName" class="font-bold text-sm truncate max-w-[130px]"></span>
+              <span id="sidebarHandle" class="text-xs text-muted truncate max-w-[130px]"></span>
+            </div>
+          </div>
+          <i data-lucide="chevron-down" class="hidden xl:block w-4 h-4 text-muted"></i>
+        </button>
+      </div>
+    </header>
 
-// --- いいね・削除 ---
-$('timeline').addEventListener('click', async e => {
-  const btn = e.target.closest('button[data-act]');
-  if (!btn) return;
-  if (!me) { $('authMsg').textContent = 'ログインするとできます。'; window.scrollTo(0, 0); return; }
-  const id = btn.closest('.tweet').dataset.id;
-  btn.disabled = true;
-  let res;
-  if (btn.dataset.act === 'like') {
-    res = btn.dataset.liked === 'true'
-      ? await sb.from('likes').delete().match({ post_id: id, user_id: me.id })
-      : await sb.from('likes').insert({ post_id: id });
-  } else if (confirm('このポストを削除しますか？')) {
-    res = await sb.from('posts').delete().eq('id', id);
-  }
-  if (res?.error) console.error(res.error);
-  load();
-});
+    <!-- Main Center Column -->
+    <main class="flex-1 max-w-[600px] min-w-0 border-r border-app pb-20 sm:pb-8 min-h-screen">
+      <div id="mainContent"></div>
+    </main>
 
-// --- リアルタイム反映 ---
-sb.channel('z-feed')
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, reload)
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, reload)
-  .subscribe();
-</script>
+    <!-- Right Sidebar -->
+    <aside class="hidden lg:flex flex-col gap-3.5 w-[350px] shrink-0 px-6 py-2 sticky top-0 h-screen overflow-y-auto no-scrollbar">
+      <div class="sticky top-0 pt-1 pb-1.5 bg-app z-10">
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-4 h-4 text-muted absolute left-4 pointer-events-none"></i>
+          <input id="globalSearchInput" type="text" placeholder="Zを検索 ( / キー)" class="w-full bg-card border border-transparent focus:border-[#1DA1F2] focus:bg-app rounded-full py-2.5 pl-11 pr-9 text-sm text-main placeholder:text-muted outline-none transition" />
+          <button id="clearSearchBtn" class="hidden absolute right-3 text-muted hover:text-main" title="検索をクリア">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Auth Card when logged out, or Display Card -->
+      <div id="rightAuthCard" class="hidden bg-card rounded-2xl p-4 border border-app">
+        <h3 class="font-extrabold text-base mb-1">Zをはじめよう</h3>
+        <p class="text-xs text-muted mb-3">ログインすると、ツイート・いいね・リプライがオンラインでリアルタイム保存されます。</p>
+        <button id="rightOpenAuthBtn" class="w-full py-2 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white text-sm font-bold transition">ログイン / 新規登録</button>
+      </div>
+
+      <div class="bg-card rounded-2xl p-3.5 border border-app">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-bold text-xs text-muted">外観・お気に入り表記</h3>
+          <div class="flex items-center gap-1 bg-app rounded-full p-0.5 border border-app">
+            <button data-theme="light" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition">白</button>
+            <button data-theme="dim" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition">紺</button>
+            <button data-theme="dark" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition">黒</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-muted">リアクションアイコン:</span>
+          <button id="toggleFavModeBtn" class="px-2.5 py-1 rounded-full border border-app bg-app font-bold hover:border-[#1DA1F2] transition"></button>
+        </div>
+      </div>
+
+      <div class="bg-card rounded-2xl border border-app overflow-hidden">
+        <div class="flex items-center justify-between px-4 pt-3 pb-2 border-b border-app">
+          <h3 class="font-extrabold text-[18px]">日本のトレンド</h3>
+          <button id="openDraftsModalBtn" class="text-xs font-bold text-[#1DA1F2] hover:underline">下書き・予約</button>
+        </div>
+        <div id="trendsList" class="divide-y divide-[var(--border-color)]"></div>
+        <button id="showExploreTrendsBtn" class="w-full text-left px-4 py-3 text-sm text-[#1DA1F2] hover-app transition">さらに表示</button>
+      </div>
+
+      <div class="bg-card rounded-2xl border border-app overflow-hidden">
+        <h3 class="font-extrabold text-[18px] px-4 pt-3 pb-2 border-b border-app">おすすめユーザー</h3>
+        <div id="whoToFollowList" class="divide-y divide-[var(--border-color)]"></div>
+      </div>
+
+      <footer class="text-xs text-muted px-2 pb-6 leading-relaxed">
+        利用規約 · プライバシーポリシー · Cookie · © 2026 Z
+      </footer>
+    </aside>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobileNav" class="sm:hidden fixed bottom-0 inset-x-0 glass-header border-t border-app flex items-center justify-around py-2 z-30"></nav>
+
+  <!-- Mobile Floating Compose Button -->
+  <button id="mobileComposeBtn" class="sm:hidden fixed right-4 bottom-16 w-14 h-14 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white shadow-xl shadow-[#1DA1F2]/30 flex items-center justify-center z-30">
+    <i data-lucide="feather" class="w-6 h-6"></i>
+  </button>
+
+  <!-- Classic Twitter Bottom-Right Floating DM Drawer -->
+  <div id="dmFloatingDrawer" class="hidden lg:flex flex-col fixed bottom-0 right-6 w-[340px] bg-app border border-b-0 border-app rounded-t-2xl shadow-2xl z-40 overflow-hidden">
+    <button id="toggleDmDrawerBtn" class="px-4 py-3 flex items-center justify-between hover-app transition border-b border-app">
+      <span class="font-extrabold text-[15px]">メッセージ</span>
+      <div class="flex items-center gap-2 text-muted">
+        <i data-lucide="mail-plus" class="w-4 h-4"></i>
+        <i id="dmDrawerChevron" data-lucide="chevrons-up" class="w-4 h-4"></i>
+      </div>
+    </button>
+    <div id="dmDrawerBody" class="hidden flex-col h-[320px]">
+      <div id="dmDrawerContent" class="flex-1 overflow-y-auto divide-y divide-[var(--border-color)]"></div>
+    </div>
+  </div>
+
+  <!-- Modal Backdrop -->
+  <div id="modalRoot" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"></div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.74.0';
+
+    // =========================================================
+    // 1. Supabase Configuration (Preserved from Z.html)
+    // =========================================================
+    const SUPABASE_URL = 'https://mjhdsekhnkcqkgriibnj.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_L-hsvTJjOC0Mp4uXPWWRTQ_NVWg56RZ';
+    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const LOCAL_KEY = 'z_twitter_extras_v1';
+
+    function loadExtras() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveExtras() {
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify({
+          reposts: state.reposts,
+          bookmarks: state.bookmarks,
+          polls: state.polls,
+          images: state.images,
+          replyMap: state.replyMap,
+          quoteMap: state.quoteMap,
+          pinnedIds: state.pinnedIds,
+          followingIds: state.followingIds,
+          mutedUserIds: state.mutedUserIds,
+          blockedUserIds: state.blockedUserIds,
+          mutedWords: state.mutedWords,
+          lists: state.lists,
+          topics: state.topics,
+          dms: state.dms,
+          drafts: state.drafts,
+          scheduledPosts: state.scheduledPosts,
+          profileOverrides: state.profileOverrides,
+          theme: state.theme,
+          timelineMode: state.timelineMode,
+          useStarFav: state.useStarFav,
+          fontSize: state.fontSize,
+        }));
+      } catch (e) {}
+    }
+
+    const saved = loadExtras();
+
+    let state = {
+      me: null, // Supabase auth user
+      posts: [], // Live from Supabase posts + likes
+      users: {}, // Derived from live posts + me
+      reposts: saved.reposts || {}, // { postId: [userId] }
+      bookmarks: saved.bookmarks || [], // [postId]
+      polls: saved.polls || {}, // { postId: { options: [...] } }
+      images: saved.images || {}, // { postId: dataUrl }
+      replyMap: saved.replyMap || {}, // { postId: parentPostId }
+      quoteMap: saved.quoteMap || {}, // { postId: quotedPostId }
+      pinnedIds: saved.pinnedIds || [],
+      followingIds: saved.followingIds || [],
+      mutedUserIds: saved.mutedUserIds || [],
+      blockedUserIds: saved.blockedUserIds || [],
+      mutedWords: saved.mutedWords || [],
+      lists: saved.lists || [
+        { id: 'l_1', name: 'お気に入りメンバー', description: 'よく見るアカウントをまとめたリスト', memberIds: [] },
+      ],
+      topics: saved.topics || [
+        { id: 't_1', name: '#Z', category: 'テクノロジー', followed: true },
+        { id: 't_2', name: '#個人開発', category: '開発', followed: true },
+        { id: 't_3', name: '#雑談', category: 'ライフスタイル', followed: false },
+      ],
+      dms: saved.dms || {},
+      drafts: saved.drafts || [],
+      scheduledPosts: saved.scheduledPosts || [],
+      profileOverrides: saved.profileOverrides || {},
+      notifications: [],
+      theme: saved.theme || 'light',
+      timelineMode: saved.timelineMode || 'latest',
+      useStarFav: !!saved.useStarFav,
+      fontSize: saved.fontSize || 'md',
+    };
+
+    let ui = {
+      activeTab: 'home',
+      homeFeed: 'foryou',
+      exploreFilter: 'top',
+      notifFilter: 'all',
+      profileUserId: null,
+      profileTab: 'posts',
+      activePostId: null,
+      activeListId: null,
+      activeDmUserId: null,
+      searchQuery: '',
+      composePollOpen: false,
+      composeImage: null,
+      composeLocation: '',
+      composeThreadItems: [''],
+      replyScope: 'everyone',
+      tweetSource: 'Z Web App',
+      openRetweetMenuId: null,
+      openPostMoreId: null,
+      dmDrawerOpen: false,
+      selectedPostIdx: -1,
+      renderedPostIds: [],
+      authMode: 'login',
+      authMsg: '',
+    };
+
+    // =========================================================
+    // 2. Helpers
+    // =========================================================
+    const COLORS = ['#1DA1F2', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444'];
+    function colorFor(str) {
+      let h = 0;
+      for (const ch of String(str || 'z')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      return COLORS[h % COLORS.length];
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatTimeAgo(ts) {
+      const diff = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+      if (diff < 60) return `${diff}秒`;
+      if (diff < 3600) return `${Math.floor(diff / 60)}分`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}時間`;
+      const d = new Date(ts);
+      return `${d.getMonth() + 1}月${d.getDate()}日`;
+    }
+
+    function formatFullDateTime(ts) {
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm} · ${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+    }
+
+    function formatPostText(text) {
+      return escapeHtml(text)
+        .replace(/(^|\s)(#[^\s#0-9][^\s#]*)/g, '$1<button data-hashtag="$2" class="inline text-left text-[#1DA1F2] hover:underline font-medium">$2</button>')
+        .replace(/(@[a-zA-Z0-9_]+)/g, '<button data-mention="$1" class="inline text-left text-[#1DA1F2] hover:underline font-medium">$1</button>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function getUserObj(userId, fallbackHandle = 'user') {
+      const base = state.users[userId] || {
+        id: userId,
+        name: fallbackHandle,
+        handle: fallbackHandle,
+        bio: 'Z を利用中',
+        location: '',
+        website: '',
+        joined: '2026年',
+        verified: false,
+        color: colorFor(userId || fallbackHandle),
+      };
+      const ov = state.profileOverrides[userId];
+      return ov ? { ...base, ...ov } : base;
+    }
+
+    function getMeObj() {
+      if (!state.me) {
+        return { id: 'guest', name: 'ゲスト', handle: 'guest', bio: 'ログインしてツイートしよう', color: '#5b7083', verified: false };
+      }
+      const handle = state.me.user_metadata?.username || state.me.email?.split('@')[0] || 'user';
+      return getUserObj(state.me.id, handle);
+    }
+
+    function renderAvatar(user, sizeClass = 'w-10 h-10 text-sm') {
+      const initial = escapeHtml((user?.name || user?.handle || '?').slice(0, 1).toUpperCase());
+      const bg = user?.color || '#1DA1F2';
+      return `<div class="${sizeClass} rounded-full flex items-center justify-center font-extrabold text-white shrink-0 select-none" style="background:${bg}">${initial}</div>`;
+    }
+
+    function verifiedBadge(user) {
+      if (!user?.verified) return '';
+      return `<span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#1DA1F2] text-white text-[10px] shrink-0" title="認証済み">✓</span>`;
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2.5 rounded-full bg-[#1DA1F2] text-white text-sm font-semibold shadow-lg transition-opacity duration-300';
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme;
+      const html = document.documentElement;
+      html.classList.remove('dark', 'theme-dim', 'theme-light');
+      if (theme === 'dark') html.classList.add('dark');
+      if (theme === 'dim') html.classList.add('dark', 'theme-dim');
+      if (theme === 'light') html.classList.add('theme-light');
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        const active = btn.dataset.theme === theme;
+        btn.className = `theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition ${active ? 'bg-[#1DA1F2] text-white' : 'text-muted hover:text-main'}`;
+      });
+      const favBtn = document.getElementById('toggleFavModeBtn');
+      if (favBtn) favBtn.textContent = state.useStarFav ? '★ お気に入り' : '❤️ いいね';
+      saveExtras();
+    }
+
+    function isPostVisible(post) {
+      if (state.mutedUserIds.includes(post.user_id) || state.blockedUserIds.includes(post.user_id)) return false;
+      if (state.mutedWords.length) {
+        const lower = (post.content || '').toLowerCase();
+        if (state.mutedWords.some(w => w && lower.includes(w.toLowerCase()))) return false;
+      }
+      return true;
+    }
+
+    function renderCharRing(len, max = 280) {
+      const rem = max - len;
+      const pct = Math.min(1, len / max);
+      const r = 9;
+      const c = 2 * Math.PI * r;
+      const offset = c * (1 - pct);
+      const color = rem <= 0 ? '#ef4444' : rem <= 20 ? '#f59e0b' : '#1DA1F2';
+      return `
+        <div class="flex items-center gap-1.5">
+          ${rem <= 20 ? `<span class="text-xs font-bold ${rem <= 0 ? 'text-rose-500' : 'text-amber-500'}">${rem}</span>` : ''}
+          <svg class="w-6 h-6 -rotate-90" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="${r}" fill="none" stroke="var(--border-color)" stroke-width="2.5"></circle>
+            <circle cx="12" cy="12" r="${r}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"></circle>
+          </svg>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // 3. Supabase Live Sync & Auth
+    // =========================================================
+    let loadTimer = null;
+
+    async function loadPosts() {
+      const { data, error } = await sb
+        .from('posts')
+        .select('id,user_id,username,content,created_at,likes(user_id)')
+        .order('created_at', { ascending: false })
+        .limit(80);
+
+      if (error) {
+        const dot = document.getElementById('syncDot');
+        const txt = document.getElementById('syncText');
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        if (txt) txt.textContent = '接続エラー: ' + (error.message || '');
+        return;
+      }
+
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncText');
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+      if (txt) txt.textContent = state.me ? 'オンライン同期中' : 'Supabase 接続中';
+
+      state.posts = (data || []).map(p => {
+        if (!state.users[p.user_id]) {
+          state.users[p.user_id] = {
+            id: p.user_id,
+            name: p.username || 'user',
+            handle: p.username || 'user',
+            bio: 'Z を利用中',
+            location: '',
+            website: '',
+            joined: '2026年',
+            verified: false,
+            color: colorFor(p.user_id),
+          };
+        }
+        return p;
+      });
+
+      if (state.me) {
+        const myId = state.me.id;
+        const myHandle = state.me.user_metadata?.username || state.me.email?.split('@')[0] || 'user';
+        state.users[myId] = {
+          id: myId,
+          name: myHandle,
+          handle: myHandle,
+          bio: 'Z を利用中',
+          location: '',
+          website: '',
+          joined: '2026年',
+          verified: true,
+          color: '#1DA1F2',
+        };
+      }
+
+      // Build notifications from likes on my posts
+      if (state.me) {
+        const notifs = [];
+        for (const p of state.posts) {
+          if (p.user_id === state.me.id) {
+            for (const l of (p.likes || [])) {
+              if (l.user_id !== state.me.id) {
+                notifs.push({ id: `n_${p.id}_${l.user_id}`, type: 'like', fromUserId: l.user_id, postId: p.id, createdAt: new Date(p.created_at).getTime() });
+              }
+            }
+          }
+        }
+        state.notifications = notifs;
+      }
+
+      render();
+    }
+
+    const reloadSoon = () => {
+      clearTimeout(loadTimer);
+      loadTimer = setTimeout(loadPosts, 200);
+    };
+
+    sb.auth.onAuthStateChange((_event, session) => {
+      state.me = session?.user || null;
+      if (state.me && !ui.profileUserId) ui.profileUserId = state.me.id;
+      loadPosts();
+    });
+
+    sb.channel('z-feed')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, reloadSoon)
+      .subscribe();
+
+    // =========================================================
+    // 4. Actions (Supabase + Local Extras)
+    // =========================================================
+    async function createPost({ content, image = null, poll = null, replyToId = null, quotePostId = null, threadTexts = null }) {
+      if (!state.me) {
+        openAuthModal();
+        showToast('ツイートするにはログインしてください');
+        return false;
+      }
+      const items = threadTexts && threadTexts.length > 1 ? threadTexts.filter(t => t.trim()) : [content];
+      const first = (items[0] || '').trim();
+      if (!first && !image && !poll) {
+        showToast('ツイート内容を入力してください');
+        return false;
+      }
+
+      let prevId = replyToId;
+      for (let i = 0; i < items.length; i++) {
+        let body = items[i].trim();
+        if (i === 0 && ui.composeLocation) body += `\n📍 ${ui.composeLocation}`;
+        const { data, error } = await sb.from('posts').insert({ content: body }).select('id').single();
+        if (error) {
+          showToast('投稿エラー: ' + error.message);
+          return false;
+        }
+        const newId = data?.id;
+        if (newId) {
+          if (i === 0 && image) state.images[newId] = image;
+          if (i === 0 && poll) state.polls[newId] = poll;
+          if (prevId) state.replyMap[newId] = prevId;
+          if (i === 0 && quotePostId) state.quoteMap[newId] = quotePostId;
+          prevId = newId;
+        }
+      }
+      saveExtras();
+      showToast(items.length > 1 ? `${items.length}件のスレッドを送信しました` : 'ツイートを送信しました');
+      await loadPosts();
+      return true;
+    }
+
+    async function toggleLike(postId) {
+      if (!state.me) { openAuthModal(); return; }
+      const p = state.posts.find(x => x.id === postId);
+      const liked = !!p && (p.likes || []).some(l => l.user_id === state.me.id);
+      const res = liked
+        ? await sb.from('likes').delete().match({ post_id: postId, user_id: state.me.id })
+        : await sb.from('likes').insert({ post_id: postId });
+      if (res?.error) showToast('エラー: ' + res.error.message);
+      await loadPosts();
+    }
+
+    async function deletePost(postId) {
+      if (!state.me) return;
+      const { error } = await sb.from('posts').delete().eq('id', postId);
+      if (error) { showToast('削除できませんでした: ' + error.message); return; }
+      if (ui.activePostId === postId) ui.activePostId = null;
+      ui.openPostMoreId = null;
+      showToast('ツイートを削除しました');
+      await loadPosts();
+    }
+
+    function toggleRepost(postId) {
+      if (!state.me) { openAuthModal(); return; }
+      const uid = state.me.id;
+      const arr = state.reposts[postId] || [];
+      const idx = arr.indexOf(uid);
+      if (idx >= 0) { arr.splice(idx, 1); showToast('リツイートを取り消しました'); }
+      else { arr.push(uid); showToast('リツイートしました'); }
+      state.reposts[postId] = arr;
+      ui.openRetweetMenuId = null;
+      saveExtras();
+      render();
+    }
+
+    function toggleBookmark(postId) {
+      const idx = state.bookmarks.indexOf(postId);
+      if (idx >= 0) { state.bookmarks.splice(idx, 1); showToast('ブックマークから削除しました'); }
+      else { state.bookmarks.push(postId); showToast('ブックマークに追加しました'); }
+      saveExtras();
+      render();
+    }
+
+    function votePoll(postId, optId) {
+      const poll = state.polls[postId];
+      if (!poll) return;
+      const uid = state.me?.id || 'guest';
+      if (poll.options.some(o => o.votes.includes(uid))) return;
+      const opt = poll.options.find(o => o.id === optId);
+      if (opt) { opt.votes.push(uid); saveExtras(); showToast('投票しました'); render(); }
+    }
+
+    function toggleFollow(targetId) {
+      if (!state.me) { openAuthModal(); return; }
+      const idx = state.followingIds.indexOf(targetId);
+      const u = getUserObj(targetId);
+      if (idx >= 0) { state.followingIds.splice(idx, 1); showToast(`@${u.handle} のフォローを解除しました`); }
+      else { state.followingIds.push(targetId); showToast(`@${u.handle} をフォローしました`); }
+      saveExtras();
+      render();
+    }
+
+    function togglePin(postId) {
+      const idx = state.pinnedIds.indexOf(postId);
+      if (idx >= 0) state.pinnedIds.splice(idx, 1);
+      else state.pinnedIds = [postId];
+      ui.openPostMoreId = null;
+      saveExtras();
+      showToast('固定ツイートを更新しました');
+      render();
+    }
+
+    function copyText(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg));
+      } else { fallbackCopy(text, msg); }
+    }
+
+    function fallbackCopy(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(msg); } catch (e) {}
+      ta.remove();
+    }
+
+    function sendDm(targetUserId, text) {
+      const trimmed = (text || '').trim();
+      if (!trimmed) return;
+      if (!state.dms[targetUserId]) state.dms[targetUserId] = [];
+      state.dms[targetUserId].push({ id: 'm_' + Date.now(), senderId: state.me?.id || 'guest', text: trimmed, createdAt: Date.now() });
+      saveExtras();
+      render();
+    }
+
+    // =========================================================
+    // 5. Renderers
+    // =========================================================
+    function getReplyCount(postId) {
+      return Object.values(state.replyMap).filter(pid => pid === postId).length;
+    }
+
+    function renderPostCard(post, { isDetail = false, connectDown = false, isSelected = false } = {}) {
+      const author = getUserObj(post.user_id, post.username);
+      const uid = state.me?.id || 'guest';
+      const likes = post.likes || [];
+      const isLiked = !!state.me && likes.some(l => l.user_id === state.me.id);
+      const repostUsers = state.reposts[post.id] || [];
+      const isReposted = repostUsers.includes(uid);
+      const isBookmarked = state.bookmarks.includes(post.id);
+      const isPinned = state.pinnedIds.includes(post.id);
+      const isMine = !!state.me && post.user_id === state.me.id;
+      const replyCount = getReplyCount(post.id);
+      const rtMenuOpen = ui.openRetweetMenuId === post.id;
+      const moreOpen = ui.openPostMoreId === post.id;
+      const fsClass = state.fontSize === 'sm' ? 'fs-sm' : state.fontSize === 'lg' ? 'fs-lg' : 'fs-md';
+      const imgData = state.images[post.id];
+      const poll = state.polls[post.id];
+      const quoteId = state.quoteMap[post.id];
+      const ts = new Date(post.created_at).getTime();
+
+      let pollHtml = '';
+      if (poll) {
+        const total = poll.options.reduce((a, o) => a + o.votes.length, 0);
+        const voted = poll.options.some(o => o.votes.includes(uid));
+        pollHtml = `
+          <div class="mt-3 flex flex-col gap-2">
+            ${poll.options.map(opt => {
+              const pct = total ? Math.round((opt.votes.length / total) * 100) : 0;
+              const picked = opt.votes.includes(uid);
+              return `
+                <button data-vote-post="${post.id}" data-vote-opt="${opt.id}" class="relative overflow-hidden text-left rounded-xl border ${picked ? 'border-[#1DA1F2]' : 'border-app'} px-3.5 py-2 text-sm transition hover-app">
+                  ${voted ? `<div class="absolute inset-y-0 left-0 ${picked ? 'bg-[#1DA1F2]/20' : 'bg-black/10 dark:bg-white/10'}" style="width:${pct}%"></div>` : ''}
+                  <div class="relative flex items-center justify-between gap-2">
+                    <span class="${picked ? 'font-bold text-[#1DA1F2]' : 'font-medium'}">${escapeHtml(opt.label)} ${picked ? '✓' : ''}</span>
+                    ${voted ? `<span class="text-xs font-bold text-muted">${pct}%</span>` : ''}
+                  </div>
+                </button>
+              `;
+            }).join('')}
+            <span class="text-xs text-muted">${total}票</span>
+          </div>
+        `;
+      }
+
+      let quoteHtml = '';
+      if (quoteId) {
+        const qp = state.posts.find(x => x.id === quoteId);
+        if (qp) {
+          const qa = getUserObj(qp.user_id, qp.username);
+          quoteHtml = `
+            <div data-open-post="${qp.id}" class="mt-3 rounded-2xl border border-app p-3 hover-app cursor-pointer transition">
+              <div class="flex items-center gap-1.5 text-xs mb-1">
+                ${renderAvatar(qa, 'w-5 h-5 text-[10px]')}
+                <span class="font-bold truncate">${escapeHtml(qa.name)}</span>
+                ${verifiedBadge(qa)}
+                <span class="text-muted truncate">@${escapeHtml(qa.handle)} · ${formatTimeAgo(new Date(qp.created_at).getTime())}</span>
+              </div>
+              <p class="text-sm leading-snug line-clamp-3">${formatPostText(qp.content)}</p>
+            </div>
+          `;
+        }
+      }
+
+      const favIconName = state.useStarFav ? 'star' : 'heart';
+      const favActiveColor = state.useStarFav ? 'text-amber-500 font-bold' : 'text-rose-500 font-bold';
+      const favHoverColor = state.useStarFav ? 'hover:text-amber-500' : 'hover:text-rose-500';
+      const favHoverBg = state.useStarFav ? 'group-hover:bg-amber-500/10' : 'group-hover:bg-rose-500/10';
+
+      return `
+        <article class="px-4 py-3 ${connectDown ? '' : 'border-b border-app'} hover-app transition relative ${isDetail ? 'bg-app' : 'cursor-pointer'} ${isSelected ? 'ring-2 ring-inset ring-[#1DA1F2]/70 bg-[#1DA1F2]/5' : ''}" data-post-card="${post.id}">
+          ${isPinned ? `<div class="flex items-center gap-2 text-xs font-bold text-muted mb-1.5 ml-8"><i data-lucide="pin" class="w-3.5 h-3.5"></i><span>固定されたツイート</span></div>` : ''}
+          ${isReposted ? `<div class="flex items-center gap-2 text-xs font-bold text-muted mb-1.5 ml-8"><i data-lucide="repeat-2" class="w-3.5 h-3.5 text-emerald-500"></i><span>あなたがリツイート</span></div>` : ''}
+          <div class="flex gap-3">
+            <div class="flex flex-col items-center shrink-0">
+              <button data-open-profile="${author.id}">${renderAvatar(author, 'w-11 h-11 text-sm')}</button>
+              ${connectDown ? '<div class="w-0.5 flex-1 thread-line mt-1.5 min-h-[24px]"></div>' : ''}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 relative">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <button data-open-profile="${author.id}" class="font-bold text-[15px] hover:underline truncate">${escapeHtml(author.name)}</button>
+                  ${verifiedBadge(author)}
+                  <span class="text-sm text-muted truncate">@${escapeHtml(author.handle)}</span>
+                  <span class="text-sm text-muted">· ${formatTimeAgo(ts)}</span>
+                </div>
+                <div class="relative shrink-0">
+                  <button data-post-more="${post.id}" class="p-1.5 rounded-full text-muted hover:text-[#1DA1F2] hover:bg-[#1DA1F2]/10 transition" title="もっと見る">
+                    <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                  </button>
+                  ${moreOpen ? `
+                    <div class="absolute right-0 top-8 z-30 w-56 bg-app border border-app rounded-xl shadow-xl py-1.5 text-sm text-main">
+                      ${isMine ? `
+                        <button data-pin-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5"><i data-lucide="pin" class="w-4 h-4 text-muted"></i><span>${isPinned ? '固定を解除' : 'プロフィールに固定'}</span></button>
+                        <button data-embed-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5"><i data-lucide="code" class="w-4 h-4 text-muted"></i><span>ツイートを埋め込む</span></button>
+                        <button data-delete-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5 text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i><span>削除</span></button>
+                      ` : `
+                        <button data-follow-user="${author.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5"><i data-lucide="user-plus" class="w-4 h-4 text-muted"></i><span>@${escapeHtml(author.handle)} をフォロー/解除</span></button>
+                        <button data-mute-user="${author.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5"><i data-lucide="volume-x" class="w-4 h-4 text-muted"></i><span>@${escapeHtml(author.handle)} をミュート</span></button>
+                        <button data-block-user="${author.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5 text-rose-500"><i data-lucide="ban" class="w-4 h-4"></i><span>@${escapeHtml(author.handle)} をブロック</span></button>
+                        <button data-embed-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5"><i data-lucide="code" class="w-4 h-4 text-muted"></i><span>ツイートを埋め込む</span></button>
+                        <button data-report-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5"><i data-lucide="flag" class="w-4 h-4 text-muted"></i><span>ツイートを報告</span></button>
+                      `}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+
+              <div class="mt-1 ${fsClass} leading-relaxed break-words" data-open-post="${post.id}">
+                ${formatPostText(post.content)}
+              </div>
+
+              ${imgData ? `<img src="${imgData}" data-lightbox-img="${imgData}" alt="添付画像" class="mt-3 rounded-2xl border border-app max-h-96 w-full object-cover cursor-zoom-in" />` : ''}
+              ${pollHtml}
+              ${quoteHtml}
+
+              <div class="mt-3 flex items-center justify-between max-w-md text-muted text-xs relative">
+                <button data-reply-post="${post.id}" class="flex items-center gap-1.5 group hover:text-[#1DA1F2] transition">
+                  <span class="p-1.5 rounded-full group-hover:bg-[#1DA1F2]/10"><i data-lucide="message-circle" class="w-4 h-4"></i></span>
+                  <span>${replyCount || ''}</span>
+                </button>
+
+                <div class="relative">
+                  <button data-rt-menu="${post.id}" class="flex items-center gap-1.5 group ${isReposted ? 'text-emerald-500 font-bold' : 'hover:text-emerald-500'} transition">
+                    <span class="p-1.5 rounded-full group-hover:bg-emerald-500/10"><i data-lucide="repeat-2" class="w-4 h-4"></i></span>
+                    <span>${repostUsers.length || ''}</span>
+                  </button>
+                  ${rtMenuOpen ? `
+                    <div class="absolute left-0 bottom-8 z-30 w-44 bg-app border border-app rounded-xl shadow-xl py-1 text-sm text-main">
+                      <button data-repost-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2">
+                        <i data-lucide="repeat-2" class="w-4 h-4"></i><span>${isReposted ? 'リツイートを取り消す' : 'リツイート'}</span>
+                      </button>
+                      <button data-quote-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2">
+                        <i data-lucide="edit-3" class="w-4 h-4"></i><span>引用リツイート</span>
+                      </button>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <button data-like-post="${post.id}" class="flex items-center gap-1.5 group ${isLiked ? favActiveColor : favHoverColor} transition">
+                  <span class="p-1.5 rounded-full ${favHoverBg} ${isLiked ? 'heart-pop' : ''}"><i data-lucide="${favIconName}" class="w-4 h-4 ${isLiked ? 'fill-current' : ''}"></i></span>
+                  <span>${likes.length || ''}</span>
+                </button>
+
+                <button data-bookmark-post="${post.id}" class="p-1.5 rounded-full hover:bg-[#1DA1F2]/10 ${isBookmarked ? 'text-[#1DA1F2]' : 'hover:text-[#1DA1F2]'} transition" title="ブックマーク">
+                  <i data-lucide="bookmark" class="w-4 h-4 ${isBookmarked ? 'fill-current' : ''}"></i>
+                </button>
+
+                <button data-share-post="${post.id}" class="p-1.5 rounded-full hover:bg-[#1DA1F2]/10 hover:text-[#1DA1F2] transition" title="共有">
+                  <i data-lucide="share" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderComposer({ idPrefix = 'main', placeholder = 'いまどうしてる？', replyToId = null, quotePostId = null, allowThread = true } = {}) {
+      const me = getMeObj();
+      if (!state.me) {
+        return `
+          <div class="px-4 py-4 border-b border-app flex items-center justify-between gap-3 bg-[#1DA1F2]/5">
+            <div>
+              <div class="font-bold text-sm">ログインしてツイートしよう</div>
+              <div class="text-xs text-muted">Supabaseアカウントでリアルタイムに投稿・いいねができます。</div>
+            </div>
+            <button id="inlineLoginBtn" class="px-4 py-2 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white text-xs font-bold shrink-0">ログイン / 登録</button>
+          </div>
+        `;
+      }
+      const threadCount = idPrefix === 'main' ? ui.composeThreadItems.length : 1;
+      return `
+        <div class="px-4 py-3 border-b border-app flex gap-3">
+          ${renderAvatar(me, 'w-11 h-11 text-sm')}
+          <div class="flex-1 min-w-0">
+            ${idPrefix === 'main' && threadCount > 1 ? `
+              <div class="flex flex-col gap-2">
+                ${ui.composeThreadItems.map((val, idx) => `
+                  <div class="flex items-start gap-2">
+                    <span class="text-xs font-bold text-[#1DA1F2] pt-2">${idx + 1}.</span>
+                    <textarea data-thread-idx="${idx}" rows="2" maxlength="280" placeholder="${idx === 0 ? placeholder : '別のツイートを追加...'}" class="thread-ta flex-1 bg-transparent text-[16px] text-main placeholder:text-muted outline-none resize-none leading-relaxed border-b border-app pb-1">${escapeHtml(val)}</textarea>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <textarea id="${idPrefix}ComposeText" rows="3" maxlength="280" placeholder="${placeholder}" class="w-full bg-transparent text-[17px] text-main placeholder:text-muted outline-none resize-none leading-relaxed"></textarea>
+            `}
+
+            ${ui.composeLocation && idPrefix === 'main' ? `<div class="text-xs text-[#1DA1F2] flex items-center gap-1 mt-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i><span>${escapeHtml(ui.composeLocation)}</span><button type="button" id="clearLocationBtn" class="ml-1 text-muted hover:text-main">×</button></div>` : ''}
+
+            ${idPrefix === 'main' ? `
+              <div class="mt-1.5 flex items-center gap-3 flex-wrap">
+                <button type="button" id="cycleReplyScopeBtn" class="inline-flex items-center gap-1 text-xs font-bold text-[#1DA1F2] hover:bg-[#1DA1F2]/10 px-2.5 py-1 rounded-full transition">
+                  <i data-lucide="${ui.replyScope === 'everyone' ? 'globe' : ui.replyScope === 'following' ? 'users' : 'at-sign'}" class="w-3.5 h-3.5"></i>
+                  <span>${ui.replyScope === 'everyone' ? '全員が返信できます' : ui.replyScope === 'following' ? 'フォローしているアカウントのみ' : '＠ツイートしたアカウントのみ'}</span>
+                </button>
+                <button type="button" id="cycleSourceBtn" class="text-[11px] text-muted hover:text-[#1DA1F2] transition">via ${escapeHtml(ui.tweetSource)}</button>
+              </div>
+            ` : ''}
+
+            <div id="${idPrefix}ImagePreviewWrap" class="${ui.composeImage ? '' : 'hidden'} relative mt-2">
+              <img id="${idPrefix}ImagePreview" src="${ui.composeImage || ''}" alt="プレビュー" class="rounded-2xl border border-app max-h-72 w-full object-cover" />
+              <button type="button" data-clear-image="${idPrefix}" class="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-black">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div id="${idPrefix}PollWrap" class="${ui.composePollOpen ? '' : 'hidden'} mt-2 p-3 rounded-2xl border border-app bg-card">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-[#1DA1F2]">アンケートを作成</span>
+                <button type="button" data-toggle-poll="${idPrefix}" class="text-xs text-muted hover:text-main">削除</button>
+              </div>
+              <div class="flex flex-col gap-2">
+                <input id="${idPrefix}PollOpt1" type="text" maxlength="40" placeholder="選択肢 1" class="w-full bg-app border border-app rounded-xl px-3 py-2 text-sm outline-none focus:border-[#1DA1F2]" />
+                <input id="${idPrefix}PollOpt2" type="text" maxlength="40" placeholder="選択肢 2" class="w-full bg-app border border-app rounded-xl px-3 py-2 text-sm outline-none focus:border-[#1DA1F2]" />
+              </div>
+            </div>
+
+            <div class="mt-2 pt-2 border-t border-app flex items-center justify-between">
+              <div class="flex items-center gap-0.5 text-[#1DA1F2]">
+                <label class="p-2 rounded-full hover:bg-[#1DA1F2]/10 cursor-pointer transition" title="画像を追加">
+                  <i data-lucide="image" class="w-5 h-5"></i>
+                  <input type="file" accept="image/*" class="hidden" data-upload-image="${idPrefix}" />
+                </label>
+                <button type="button" data-toggle-poll="${idPrefix}" class="p-2 rounded-full hover:bg-[#1DA1F2]/10 transition" title="アンケート">
+                  <i data-lucide="list-checks" class="w-5 h-5"></i>
+                </button>
+                <button type="button" data-insert-emoji="${idPrefix}" class="p-2 rounded-full hover:bg-[#1DA1F2]/10 transition" title="絵文字">
+                  <i data-lucide="smile" class="w-5 h-5"></i>
+                </button>
+                <button type="button" data-schedule-tweet="${idPrefix}" class="p-2 rounded-full hover:bg-[#1DA1F2]/10 transition" title="予約ツイート">
+                  <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+                </button>
+                <button type="button" data-add-location="${idPrefix}" class="p-2 rounded-full hover:bg-[#1DA1F2]/10 transition" title="位置情報">
+                  <i data-lucide="map-pin" class="w-5 h-5"></i>
+                </button>
+                <button type="button" data-save-draft="${idPrefix}" class="p-2 rounded-full hover:bg-[#1DA1F2]/10 transition" title="下書き保存">
+                  <i data-lucide="file-text" class="w-5 h-5"></i>
+                </button>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <div id="${idPrefix}CharRing">${renderCharRing(0)}</div>
+                ${allowThread && idPrefix === 'main' ? `
+                  <button type="button" id="addThreadTweetBtn" class="w-7 h-7 rounded-full border border-[#1DA1F2] text-[#1DA1F2] hover:bg-[#1DA1F2]/10 flex items-center justify-center font-bold text-sm" title="スレッドにツイートを追加">＋</button>
+                ` : ''}
+                <button type="button" data-submit-post="${idPrefix}" data-reply-to="${replyToId || ''}" data-quote-to="${quotePostId || ''}" class="px-4 py-1.5 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white font-bold text-sm transition">
+                  ${replyToId ? '返信' : (threadCount > 1 ? 'すべてツイート' : 'ツイートする')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMainView() {
+      const container = document.getElementById('mainContent');
+      ui.renderedPostIds = [];
+
+      if (ui.activePostId) {
+        const post = state.posts.find(p => p.id === ui.activePostId);
+        if (!post) {
+          ui.activePostId = null;
+        } else {
+          const parentId = state.replyMap[post.id];
+          const parent = parentId ? state.posts.find(p => p.id === parentId) : null;
+          const replies = state.posts.filter(p => state.replyMap[p.id] === post.id && isPostVisible(p));
+          ui.renderedPostIds = [post.id, ...replies.map(r => r.id)];
+          const rtCount = (state.reposts[post.id] || []).length;
+          const likeCount = (post.likes || []).length;
+          const quoteCount = Object.values(state.quoteMap).filter(qid => qid === post.id).length;
+
+          container.innerHTML = `
+            <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3 flex items-center gap-4">
+              <button id="backFromDetailBtn" class="p-2 rounded-full hover-app transition"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+              <h2 class="text-xl font-extrabold">スレッド</h2>
+            </div>
+            ${parent ? renderPostCard(parent, { connectDown: true }) : ''}
+            ${renderPostCard(post, { isDetail: true })}
+            <div class="px-4 py-2.5 border-b border-app text-xs text-muted flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>${formatFullDateTime(new Date(post.created_at).getTime())}</span>
+              <span>·</span>
+              <span class="text-[#1DA1F2]">${escapeHtml(ui.tweetSource)}</span>
+            </div>
+            <div class="px-4 py-3 border-b border-app flex flex-wrap gap-5 text-sm">
+              <button data-show-users="reposts:${post.id}" class="hover:underline"><strong>${rtCount}</strong> <span class="text-muted">件のリツイート</span></button>
+              <span><strong>${quoteCount}</strong> <span class="text-muted">件の引用ツイート</span></span>
+              <button data-show-users="likes:${post.id}" class="hover:underline"><strong>${likeCount}</strong> <span class="text-muted">${state.useStarFav ? '件のお気に入り' : '件のいいね'}</span></button>
+            </div>
+            ${renderComposer({ idPrefix: 'reply', placeholder: '返信をツイート', replyToId: post.id, allowThread: false })}
+            <div>
+              ${replies.length ? replies.map(r => renderPostCard(r)).join('') : '<div class="p-8 text-center text-sm text-muted">まだ返信はありません。最初の返信を送りましょう！</div>'}
+            </div>
+          `;
+          return;
+        }
+      }
+
+      if (ui.activeTab === 'home') {
+        const me = getMeObj();
+        let posts = state.posts.filter(p => !state.replyMap[p.id] && isPostVisible(p));
+        if (ui.homeFeed === 'following') {
+          posts = posts.filter(p => p.user_id === me.id || state.followingIds.includes(p.user_id));
+        }
+        if (state.timelineMode === 'top') {
+          posts = [...posts].sort((a, b) => (b.likes?.length || 0) - (a.likes?.length || 0));
+        }
+        if (ui.searchQuery.trim()) {
+          const q = ui.searchQuery.trim().toLowerCase();
+          posts = posts.filter(p => (p.content || '').toLowerCase().includes(q) || (p.username || '').toLowerCase().includes(q));
+        }
+        ui.renderedPostIds = posts.map(p => p.id);
+
+        container.innerHTML = `
+          <div class="sticky top-0 z-20 glass-header border-b border-app">
+            <div class="flex items-center justify-between px-4 py-3">
+              <div class="flex items-center gap-3">
+                <button id="mobileProfileShortcut" class="sm:hidden">${renderAvatar(me, 'w-8 h-8 text-xs')}</button>
+                <h2 class="text-xl font-extrabold">${state.timelineMode === 'top' ? 'ホーム' : '最新ツイート'}</h2>
+              </div>
+              <button id="toggleTimelineModeBtn" class="p-2 rounded-full hover:bg-[#1DA1F2]/10 text-[#1DA1F2] transition" title="トップツイート / 最新ツイートを切り替え">
+                <i data-lucide="sparkles" class="w-5 h-5"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 text-sm font-bold border-t border-app">
+              <button data-home-feed="foryou" class="py-3 hover-app transition relative ${ui.homeFeed === 'foryou' ? 'text-main' : 'text-muted'}">
+                すべて
+                ${ui.homeFeed === 'foryou' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+              </button>
+              <button data-home-feed="following" class="py-3 hover-app transition relative ${ui.homeFeed === 'following' ? 'text-main' : 'text-muted'}">
+                フォロー中
+                ${ui.homeFeed === 'following' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+              </button>
+            </div>
+          </div>
+          ${ui.searchQuery ? `
+            <div class="px-4 py-2 bg-[#1DA1F2]/10 border-b border-app flex items-center justify-between text-xs">
+              <span>検索中: <strong>${escapeHtml(ui.searchQuery)}</strong>（${posts.length}件）</span>
+              <button id="resetFilterBtn" class="text-[#1DA1F2] font-bold hover:underline">解除</button>
+            </div>
+          ` : ''}
+          ${renderComposer({ idPrefix: 'main' })}
+          <div class="h-2.5 bg-card border-b border-app"></div>
+          <div>
+            ${posts.length ? posts.map((p, idx) => renderPostCard(p, { isSelected: idx === ui.selectedPostIdx })).join('') : '<div class="p-10 text-center text-muted text-sm">まだポストがありません。最初の1件を投稿しよう！</div>'}
+          </div>
+        `;
+        return;
+      }
+
+      if (ui.activeTab === 'explore') {
+        const q = ui.searchQuery.trim().toLowerCase();
+        let filtered = state.posts.filter(p => isPostVisible(p) && (!q || p.content.toLowerCase().includes(q)));
+        if (ui.exploreFilter === 'media') filtered = filtered.filter(p => Boolean(state.images[p.id]));
+        if (ui.exploreFilter === 'top') filtered = [...filtered].sort((a, b) => (b.likes?.length || 0) - (a.likes?.length || 0));
+        ui.renderedPostIds = filtered.map(p => p.id);
+
+        container.innerHTML = `
+          <div class="sticky top-0 z-20 glass-header border-b border-app">
+            <div class="px-4 py-3">
+              <div class="relative flex items-center">
+                <i data-lucide="search" class="w-4 h-4 text-muted absolute left-4"></i>
+                <input id="exploreSearchInput" type="text" value="${escapeHtml(ui.searchQuery)}" placeholder="キーワードや #ハッシュタグ で検索" class="w-full bg-card border border-app focus:border-[#1DA1F2] rounded-full py-2.5 pl-11 pr-4 text-sm outline-none" />
+              </div>
+            </div>
+            <div class="grid grid-cols-3 text-sm font-bold">
+              ${[['top','話題'],['latest','最新'],['media','画像']].map(([k, label]) => `
+                <button data-explore-filter="${k}" class="py-3 hover-app relative ${ui.exploreFilter === k ? 'text-main' : 'text-muted'}">
+                  ${label}
+                  ${ui.exploreFilter === k ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div>${filtered.length ? filtered.map((p, idx) => renderPostCard(p, { isSelected: idx === ui.selectedPostIdx })).join('') : '<div class="p-10 text-center text-sm text-muted">該当するツイートがありません。</div>'}</div>
+        `;
+        return;
+      }
+
+      if (ui.activeTab === 'notifications') {
+        container.innerHTML = `
+          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5">
+            <h2 class="text-xl font-extrabold">通知</h2>
+          </div>
+          <div class="divide-y divide-[var(--border-color)]">
+            ${state.notifications.length ? state.notifications.map(n => {
+              const from = getUserObj(n.fromUserId);
+              return `
+                <div data-open-post="${n.postId}" class="px-4 py-3.5 flex gap-3 hover-app cursor-pointer">
+                  <div class="pt-1">${state.useStarFav ? '<i data-lucide="star" class="w-5 h-5 text-amber-500 fill-current"></i>' : '<i data-lucide="heart" class="w-5 h-5 text-rose-500 fill-current"></i>'}</div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 mb-1">
+                      ${renderAvatar(from, 'w-7 h-7 text-xs')}
+                      <span class="text-sm"><strong class="font-bold">@${escapeHtml(from.handle)}</strong> さんがあなたのツイートに${state.useStarFav ? 'お気に入り登録' : 'いいね'}しました</span>
+                    </div>
+                    <span class="text-xs text-muted">${formatTimeAgo(n.createdAt)}前</span>
+                  </div>
+                </div>
+              `;
+            }).join('') : '<div class="p-12 text-center text-sm text-muted">まだ通知はありません。</div>'}
+          </div>
+        `;
+        return;
+      }
+
+      if (ui.activeTab === 'messages') {
+        const others = Object.values(state.users).filter(u => u.id !== state.me?.id);
+        const activePartner = others.find(u => u.id === ui.activeDmUserId) || others[0];
+        if (!activePartner) {
+          container.innerHTML = `<div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5"><h2 class="text-xl font-extrabold">メッセージ</h2></div><div class="p-12 text-center text-sm text-muted">他のユーザーが投稿するとここに表示されます。</div>`;
+          return;
+        }
+        const msgs = state.dms[activePartner.id] || [];
+        container.innerHTML = `
+          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5 flex items-center justify-between">
+            <h2 class="text-xl font-extrabold">メッセージ</h2>
+            <span class="text-xs text-muted">相手を選んでチャット</span>
+          </div>
+          <div class="flex gap-2 p-3 border-b border-app overflow-x-auto no-scrollbar">
+            ${others.map(u => `
+              <button data-dm-user="${u.id}" class="flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-bold shrink-0 transition ${u.id === activePartner.id ? 'border-[#1DA1F2] bg-[#1DA1F2]/10 text-[#1DA1F2]' : 'border-app hover-app'}">
+                ${renderAvatar(u, 'w-5 h-5 text-[10px]')}
+                <span>@${escapeHtml(u.handle)}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="p-4 flex flex-col gap-3 min-h-[360px] max-h-[55vh] overflow-y-auto">
+            ${msgs.length ? msgs.map(m => {
+              const mine = m.senderId === (state.me?.id || 'guest');
+              return `
+                <div class="flex flex-col ${mine ? 'items-end' : 'items-start'}">
+                  <div class="max-w-[80%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${mine ? 'bg-[#1DA1F2] text-white rounded-br-sm' : 'bg-card border border-app rounded-bl-sm'}">${escapeHtml(m.text)}</div>
+                  <span class="text-[11px] text-muted mt-1">${formatTimeAgo(m.createdAt)}前</span>
+                </div>
+              `;
+            }).join('') : '<div class="text-center text-sm text-muted py-12">まだメッセージがありません。</div>'}
+          </div>
+          <div class="p-3 border-t border-app flex items-center gap-2">
+            <input id="dmInput" type="text" placeholder="@${escapeHtml(activePartner.handle)} に新しいメッセージを作成" class="flex-1 bg-card border border-app focus:border-[#1DA1F2] rounded-full px-4 py-2.5 text-sm outline-none" />
+            <button id="sendDmBtn" data-dm-target="${activePartner.id}" class="px-4 py-2.5 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white text-sm font-bold transition">送信</button>
+          </div>
+        `;
+        return;
+      }
+
+      if (ui.activeTab === 'bookmarks') {
+        const savedPosts = state.posts.filter(p => state.bookmarks.includes(p.id));
+        ui.renderedPostIds = savedPosts.map(p => p.id);
+        container.innerHTML = `
+          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5">
+            <h2 class="text-xl font-extrabold">ブックマーク</h2>
+            <p class="text-xs text-muted">@${escapeHtml(getMeObj().handle)}</p>
+          </div>
+          <div>${savedPosts.length ? savedPosts.map(p => renderPostCard(p)).join('') : '<div class="p-12 text-center text-sm text-muted">ブックマークしたツイートはまだありません。</div>'}</div>
+        `;
+        return;
+      }
+
+      if (ui.activeTab === 'lists') {
+        const activeList = state.lists.find(l => l.id === ui.activeListId);
+        if (activeList) {
+          const listPosts = state.posts.filter(p => activeList.memberIds.includes(p.user_id));
+          container.innerHTML = `
+            <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3 flex items-center gap-4">
+              <button id="backToListsBtn" class="p-2 rounded-full hover-app"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+              <div><h2 class="text-lg font-extrabold">${escapeHtml(activeList.name)}</h2></div>
+            </div>
+            <div>${listPosts.length ? listPosts.map(p => renderPostCard(p)).join('') : '<div class="p-10 text-center text-sm text-muted">まだツイートがありません。</div>'}</div>
+          `;
+          return;
+        }
+        container.innerHTML = `
+          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5 flex items-center justify-between">
+            <h2 class="text-xl font-extrabold">リスト</h2>
+            <button id="createListModalBtn" class="px-3.5 py-1.5 rounded-full bg-[#1DA1F2] text-white text-xs font-bold">新しいリスト</button>
+          </div>
+          <div class="divide-y divide-[var(--border-color)]">
+            ${state.lists.map(l => `
+              <button data-open-list="${l.id}" class="w-full text-left px-4 py-4 hover-app transition flex items-center justify-between">
+                <div><div class="font-bold text-base">${escapeHtml(l.name)}</div><div class="text-xs text-muted mt-0.5">${escapeHtml(l.description)}</div></div>
+                <i data-lucide="chevron-right" class="w-5 h-5 text-muted"></i>
+              </button>
+            `).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      if (ui.activeTab === 'profile') {
+        const targetId = ui.profileUserId || state.me?.id || 'guest';
+        const user = targetId === 'guest' ? getMeObj() : getUserObj(targetId);
+        const me = getMeObj();
+        const isMe = user.id === me.id;
+        const isFollowing = state.followingIds.includes(user.id);
+
+        let userPosts = [];
+        if (ui.profileTab === 'posts') userPosts = state.posts.filter(p => p.user_id === user.id && !state.replyMap[p.id]);
+        else if (ui.profileTab === 'replies') userPosts = state.posts.filter(p => p.user_id === user.id && state.replyMap[p.id]);
+        else if (ui.profileTab === 'media') userPosts = state.posts.filter(p => p.user_id === user.id && state.images[p.id]);
+        else if (ui.profileTab === 'likes') userPosts = state.posts.filter(p => (p.likes || []).some(l => l.user_id === user.id));
+        ui.renderedPostIds = userPosts.map(p => p.id);
+
+        container.innerHTML = `
+          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-2.5 flex items-center gap-4">
+            <button id="backHomeBtn" class="p-2 rounded-full hover-app"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+            <div>
+              <h2 class="text-lg font-extrabold flex items-center gap-1.5">${escapeHtml(user.name)} ${verifiedBadge(user)}</h2>
+              <p class="text-xs text-muted">${state.posts.filter(p => p.user_id === user.id).length} 件のツイート</p>
+            </div>
+          </div>
+          <div class="h-36 sm:h-44 w-full" style="background:linear-gradient(135deg,#1DA1F2,#0d8ddb)"></div>
+          <div class="px-4 pb-4">
+            <div class="flex items-end justify-between -mt-12 mb-3">
+              <div class="ring-4 ring-[var(--bg-primary)] rounded-full">${renderAvatar(user, 'w-24 h-24 text-3xl')}</div>
+              ${isMe
+                ? `<button id="editProfileBtn" class="px-4 py-1.5 rounded-full border border-[#1DA1F2] text-[#1DA1F2] font-bold text-sm hover:bg-[#1DA1F2]/10 transition">プロフィールを編集</button>`
+                : `<button data-follow-user="${user.id}" class="px-5 py-1.5 rounded-full font-bold text-sm transition ${isFollowing ? 'border border-[#1DA1F2] text-[#1DA1F2]' : 'bg-[#1DA1F2] text-white'}">${isFollowing ? 'フォロー中' : 'フォローする'}</button>`
+              }
+            </div>
+            <h3 class="text-xl font-extrabold flex items-center gap-1.5">${escapeHtml(user.name)} ${verifiedBadge(user)}</h3>
+            <p class="text-sm text-muted">@${escapeHtml(user.handle)}</p>
+            <p class="mt-2.5 text-sm leading-relaxed">${escapeHtml(user.bio || '')}</p>
+            <div class="mt-3 flex gap-4 text-sm">
+              <span><strong>${isMe ? state.followingIds.length : 0}</strong> <span class="text-muted">フォロー中</span></span>
+              <span><strong>${isFollowing ? 1 : 0}</strong> <span class="text-muted">フォロワー</span></span>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 border-b border-app text-sm font-bold">
+            ${[['posts','ツイート'],['replies','返信'],['media','メディア'],['likes', state.useStarFav ? 'お気に入り' : 'いいね']].map(([k, label]) => `
+              <button data-profile-tab="${k}" class="py-3 hover-app transition relative ${ui.profileTab === k ? 'text-main' : 'text-muted'}">
+                ${label}
+                ${ui.profileTab === k ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+              </button>
+            `).join('')}
+          </div>
+          <div>${userPosts.length ? userPosts.map(p => renderPostCard(p)).join('') : '<div class="p-10 text-center text-sm text-muted">まだツイートがありません。</div>'}</div>
+        `;
+      }
+    }
+
+    function renderNavigationAndSidebars() {
+      const navItems = [
+        { id: 'home', label: 'ホーム', icon: 'home' },
+        { id: 'explore', label: '話題を検索', icon: 'hash' },
+        { id: 'notifications', label: '通知', icon: 'bell', badge: state.notifications.length },
+        { id: 'messages', label: 'メッセージ', icon: 'mail' },
+        { id: 'bookmarks', label: 'ブックマーク', icon: 'bookmark' },
+        { id: 'lists', label: 'リスト', icon: 'list' },
+        { id: 'profile', label: 'プロフィール', icon: 'user' },
+      ];
+
+      document.getElementById('desktopNav').innerHTML = navItems.map(item => {
+        const active = ui.activeTab === item.id;
+        return `
+          <button data-nav="${item.id}" class="flex items-center justify-center xl:justify-start gap-4 px-3.5 py-2.5 rounded-full hover-app transition w-full ${active ? 'font-extrabold text-[#1DA1F2]' : 'font-bold text-main'}">
+            <div class="relative">
+              <i data-lucide="${item.icon}" class="w-6 h-6"></i>
+              ${item.badge ? `<span class="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1DA1F2] text-white text-[10px] font-bold flex items-center justify-center">${item.badge}</span>` : ''}
+            </div>
+            <span class="hidden xl:inline text-[18px]">${item.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('mobileNav').innerHTML = navItems.slice(0, 5).map(item => {
+        const active = ui.activeTab === item.id;
+        return `<button data-nav="${item.id}" class="relative p-2 ${active ? 'text-[#1DA1F2]' : 'text-muted'}"><i data-lucide="${item.icon}" class="w-6 h-6"></i></button>`;
+      }).join('');
+
+      const me = getMeObj();
+      document.getElementById('sidebarAvatar').innerHTML = renderAvatar(me, 'w-10 h-10 text-sm');
+      document.getElementById('sidebarName').textContent = me.name;
+      document.getElementById('sidebarHandle').textContent = state.me ? '@' + me.handle : '未ログイン';
+
+      const rightAuth = document.getElementById('rightAuthCard');
+      if (rightAuth) rightAuth.classList.toggle('hidden', !!state.me);
+
+      const tagCounts = {};
+      state.posts.forEach(p => {
+        const matches = (p.content || '').match(/#[^\s#0-9][^\s#]*/g) || [];
+        matches.forEach(tag => { tagCounts[tag] = (tagCounts[tag] || 0) + 1; });
+      });
+      const sortedTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      document.getElementById('trendsList').innerHTML = sortedTags.length
+        ? sortedTags.map(([tag, count], i) => `
+          <button data-hashtag="${escapeHtml(tag)}" class="w-full text-left px-4 py-3 hover-app transition block">
+            <div class="text-xs text-muted">${i + 1} · 日本のトレンド</div>
+            <div class="font-bold text-sm mt-0.5">${escapeHtml(tag)}</div>
+            <div class="text-xs text-muted mt-0.5">${count} 件のツイート</div>
+          </button>
+        `).join('')
+        : '<div class="px-4 py-4 text-xs text-muted">#ハッシュタグ 付きでツイートするとトレンドに表示されます</div>';
+
+      const suggestions = Object.values(state.users).filter(u => u.id !== state.me?.id).slice(0, 3);
+      document.getElementById('whoToFollowList').innerHTML = suggestions.length
+        ? suggestions.map(u => {
+          const following = state.followingIds.includes(u.id);
+          return `
+            <div class="px-4 py-3 flex items-center justify-between gap-2 hover-app transition">
+              <button data-open-profile="${u.id}" class="flex items-center gap-2.5 min-w-0 text-left">
+                ${renderAvatar(u, 'w-10 h-10 text-sm')}
+                <div class="min-w-0">
+                  <div class="font-bold text-sm truncate flex items-center gap-1">${escapeHtml(u.name)} ${verifiedBadge(u)}</div>
+                  <div class="text-xs text-muted truncate">@${escapeHtml(u.handle)}</div>
+                </div>
+              </button>
+              <button data-follow-user="${u.id}" class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${following ? 'bg-[#1DA1F2] text-white' : 'border border-[#1DA1F2] text-[#1DA1F2] hover:bg-[#1DA1F2]/10'}">
+                ${following ? 'フォロー中' : 'フォロー'}
+              </button>
+            </div>
+          `;
+        }).join('')
+        : '<div class="px-4 py-4 text-xs text-muted">他のユーザーが参加すると表示されます</div>';
+    }
+
+    function renderDmDrawer() {
+      const body = document.getElementById('dmDrawerBody');
+      const content = document.getElementById('dmDrawerContent');
+      const chev = document.getElementById('dmDrawerChevron');
+      if (!body || !content) return;
+      body.classList.toggle('hidden', !ui.dmDrawerOpen);
+      body.classList.toggle('flex', ui.dmDrawerOpen);
+      if (chev) chev.setAttribute('data-lucide', ui.dmDrawerOpen ? 'chevrons-down' : 'chevrons-up');
+      if (!ui.dmDrawerOpen) return;
+      const others = Object.values(state.users).filter(u => u.id !== state.me?.id);
+      content.innerHTML = others.length ? others.map(u => {
+        const msgs = state.dms[u.id] || [];
+        const last = msgs[msgs.length - 1];
+        return `
+          <button data-drawer-dm="${u.id}" class="w-full px-4 py-3 flex items-center gap-3 hover-app text-left transition">
+            ${renderAvatar(u, 'w-9 h-9 text-xs')}
+            <div class="flex-1 min-w-0">
+              <div class="font-bold text-sm truncate">@${escapeHtml(u.handle)}</div>
+              <p class="text-xs text-muted truncate">${last ? escapeHtml(last.text) : 'メッセージを送る'}</p>
+            </div>
+          </button>
+        `;
+      }).join('') : '<div class="p-6 text-center text-xs text-muted">まだ他のユーザーがいません</div>';
+    }
+
+    // =========================================================
+    // 6. Modals (Auth, Compose, Settings, Shortcuts, etc.)
+    // =========================================================
+    function openModal(html) {
+      const root = document.getElementById('modalRoot');
+      root.innerHTML = html;
+      root.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modalRoot');
+      root.classList.add('hidden');
+      root.innerHTML = '';
+    }
+
+    function openAuthModal() {
+      if (state.me) {
+        const me = getMeObj();
+        openModal(`
+          <div class="w-full max-w-sm bg-app border border-app rounded-2xl shadow-2xl mt-12 overflow-hidden">
+            <div class="px-4 py-3 border-b border-app flex items-center justify-between">
+              <span class="font-extrabold">アカウント</span>
+              <button id="closeModalBtn" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-4 flex flex-col gap-3">
+              <div class="flex items-center gap-3">
+                ${renderAvatar(me, 'w-11 h-11 text-base')}
+                <div>
+                  <div class="font-bold text-sm">${escapeHtml(me.name)}</div>
+                  <div class="text-xs text-muted">${escapeHtml(state.me.email || '')}</div>
+                </div>
+              </div>
+              <button id="authLogoutBtn" class="w-full py-2 rounded-full border border-rose-500 text-rose-500 font-bold text-sm hover:bg-rose-500/10 transition">ログアウト</button>
+            </div>
+          </div>
+        `);
+        return;
+      }
+
+      openModal(`
+        <div class="w-full max-w-sm bg-app border border-app rounded-2xl shadow-2xl mt-12 overflow-hidden">
+          <div class="px-4 py-3 border-b border-app flex items-center justify-between">
+            <span class="font-extrabold text-[#1DA1F2]">Z にログイン / 新規登録</span>
+            <button id="closeModalBtn" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-4 flex flex-col gap-2.5 text-sm">
+            <input id="authEmail" type="email" placeholder="メールアドレス" autocomplete="email" class="w-full bg-card border border-app rounded-xl px-3 py-2 outline-none focus:border-[#1DA1F2]" />
+            <input id="authPassword" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password" class="w-full bg-card border border-app rounded-xl px-3 py-2 outline-none focus:border-[#1DA1F2]" />
+            <input id="authUsername" maxlength="20" placeholder="表示名（新規登録のときだけ）" class="w-full bg-card border border-app rounded-xl px-3 py-2 outline-none focus:border-[#1DA1F2]" />
+            <p id="authModalMsg" class="text-xs text-amber-500 min-h-[16px]">${escapeHtml(ui.authMsg)}</p>
+            <div class="flex gap-2 mt-1">
+              <button id="authSignupBtn" class="flex-1 py-2 rounded-full border border-[#1DA1F2] text-[#1DA1F2] font-bold">新規登録</button>
+              <button id="authLoginBtn" class="flex-1 py-2 rounded-full bg-[#1DA1F2] text-white font-bold">ログイン</button>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+
+    function openComposeModal({ quotePostId = null } = {}) {
+      openModal(`
+        <div class="w-full max-w-lg bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+          <div class="px-4 py-3 border-b border-app flex items-center justify-between">
+            <button id="closeModalBtn" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <span class="text-sm font-bold">${quotePostId ? '引用リツイート' : '新しいツイート'}</span>
+            <span class="w-8"></span>
+          </div>
+          ${renderComposer({ idPrefix: 'modal', placeholder: quotePostId ? 'コメントを追加...' : 'いまどうしてる？', quotePostId, allowThread: false })}
+        </div>
+      `);
+      wireComposer('modal');
+    }
+
+    function openEditProfileModal() {
+      const me = getMeObj();
+      openModal(`
+        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+          <div class="px-4 py-3 border-b border-app flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <button id="closeModalBtn" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
+              <span class="font-extrabold">プロフィールを編集</span>
+            </div>
+            <button id="saveProfileBtn" class="px-4 py-1.5 rounded-full bg-[#1DA1F2] text-white text-xs font-bold">保存</button>
+          </div>
+          <div class="p-4 flex flex-col gap-3">
+            <label class="text-xs text-muted">名前<input id="editName" type="text" value="${escapeHtml(me.name)}" class="mt-1 w-full bg-card border border-app rounded-xl px-3 py-2 text-sm outline-none focus:border-[#1DA1F2]" /></label>
+            <label class="text-xs text-muted">自己紹介<textarea id="editBio" rows="3" class="mt-1 w-full bg-card border border-app rounded-xl px-3 py-2 text-sm outline-none focus:border-[#1DA1F2]">${escapeHtml(me.bio || '')}</textarea></label>
+          </div>
+        </div>
+      `);
+    }
+
+    function openSettingsModal() {
+      openModal(`
+        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-8 overflow-hidden">
+          <div class="px-4 py-3 border-b border-app flex items-center justify-between">
+            <span class="font-extrabold">設定とプライバシー</span>
+            <button id="closeModalBtn" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-4 flex flex-col gap-4 max-h-[70vh] overflow-y-auto text-sm">
+            <div>
+              <div class="font-bold text-xs text-muted mb-2">文字サイズ</div>
+              <div class="grid grid-cols-3 gap-2">
+                ${[['sm','小'],['md','標準'],['lg','大']].map(([k, lbl]) => `
+                  <button data-set-fontsize="${k}" class="py-1.5 rounded-full border text-xs font-bold ${state.fontSize === k ? 'border-[#1DA1F2] bg-[#1DA1F2]/10 text-[#1DA1F2]' : 'border-app'}">${lbl}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div>
+              <div class="font-bold text-xs text-muted mb-2">ミュートするキーワード（NGワード）</div>
+              <div class="flex gap-2 mb-2">
+                <input id="addMutedWordInput" type="text" placeholder="例: ネタバレ" class="flex-1 bg-card border border-app rounded-xl px-3 py-1.5 text-sm outline-none focus:border-[#1DA1F2]" />
+                <button id="addMutedWordBtn" class="px-3.5 py-1.5 rounded-full bg-[#1DA1F2] text-white text-xs font-bold">追加</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${state.mutedWords.length ? state.mutedWords.map((w, i) => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-card border border-app text-xs">${escapeHtml(w)} <button data-remove-word="${i}" class="text-muted hover:text-rose-500">×</button></span>`).join('') : '<span class="text-xs text-muted">登録なし</span>'}
+              </div>
+            </div>
+            <button id="unmuteAllBtn" class="w-full py-2 rounded-full border border-app text-xs font-bold hover:border-[#1DA1F2]">ミュート/ブロック解除 (${state.mutedUserIds.length + state.blockedUserIds.length}人)</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openShortcutsModal() {
+      const items = [['N','新しいツイート'],['/', '検索へ移動'],['J','次のツイート'],['K','前のツイート'],['L','いいね / お気に入り'],['R','返信'],['?','ショートカット一覧']];
+      openModal(`
+        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+          <div class="px-4 py-3 border-b border-app flex items-center justify-between">
+            <span class="font-extrabold">キーボードショートカット</span>
+            <button id="closeModalBtn" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-4 divide-y divide-[var(--border-color)] text-sm">
+            ${items.map(([k, d]) => `<div class="py-2 flex justify-between"><span>${d}</span><kbd class="px-2 py-0.5 rounded bg-card border border-app font-mono text-xs font-bold">${k}</kbd></div>`).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    function openDraftsAndScheduledModal() {
+      openModal(`
+        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+          <div class="px-4 py-3 border-b border-app flex items-center justify-between">
+            <span class="font-extrabold">下書き &amp; 予約ツイート</span>
+            <button id="closeModalBtn" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-4 flex flex-col gap-3 max-h-[65vh] overflow-y-auto">
+            <h4 class="text-xs font-bold text-muted">下書き (${state.drafts.length}件)</h4>
+            ${state.drafts.length ? state.drafts.map((d, i) => `<div class="p-3 rounded-xl border border-app bg-card flex items-center justify-between gap-2"><p class="text-sm truncate">${escapeHtml(d.text)}</p><button data-publish-draft="${i}" class="px-3 py-1 rounded-full bg-[#1DA1F2] text-white text-xs font-bold">ツイート</button></div>`).join('') : '<p class="text-xs text-muted">なし</p>'}
+            <h4 class="text-xs font-bold text-muted mt-2">予約ツイート (${state.scheduledPosts.length}件)</h4>
+            ${state.scheduledPosts.length ? state.scheduledPosts.map((s, i) => `<div class="p-3 rounded-xl border border-app bg-card flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[11px] text-[#1DA1F2] font-bold">予約: ${escapeHtml(s.scheduleAt)}</div><p class="text-sm truncate">${escapeHtml(s.text)}</p></div><button data-publish-sched="${i}" class="px-3 py-1 rounded-full bg-[#1DA1F2] text-white text-xs font-bold">投稿</button></div>`).join('') : '<p class="text-xs text-muted">なし</p>'}
+          </div>
+        </div>
+      `);
+    }
+
+    function openUserListModal(spec) {
+      const [kind, id] = spec.split(':');
+      const p = state.posts.find(x => x.id === id);
+      const ids = kind === 'likes' ? (p?.likes || []).map(l => l.user_id) : (state.reposts[id] || []);
+      const title = kind === 'likes' ? (state.useStarFav ? 'お気に入りしたユーザー' : 'いいねしたユーザー') : 'リツイートしたユーザー';
+      openModal(`
+        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+          <div class="px-4 py-3 border-b border-app flex items-center justify-between">
+            <span class="font-extrabold">${title}</span>
+            <button id="closeModalBtn" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="divide-y divide-[var(--border-color)] max-h-[60vh] overflow-y-auto">
+            ${ids.length ? ids.map(uid => {
+              const u = getUserObj(uid);
+              return `<div class="px-4 py-3 flex items-center gap-3">${renderAvatar(u, 'w-9 h-9 text-xs')}<div><div class="font-bold text-sm">${escapeHtml(u.name)}</div><div class="text-xs text-muted">@${escapeHtml(u.handle)}</div></div></div>`;
+            }).join('') : '<div class="p-8 text-center text-sm text-muted">まだいません。</div>'}
+          </div>
+        </div>
+      `);
+    }
+
+    // =========================================================
+    // 7. Wiring & Events
+    // =========================================================
+    function wireComposer(idPrefix) {
+      const ta = document.getElementById(`${idPrefix}ComposeText`);
+      const ringEl = document.getElementById(`${idPrefix}CharRing`);
+      if (ta && ringEl) ta.addEventListener('input', () => { ringEl.innerHTML = renderCharRing(ta.value.length); });
+      document.querySelectorAll('.thread-ta').forEach(el => {
+        el.addEventListener('input', e => {
+          const idx = Number(e.target.dataset.threadIdx);
+          ui.composeThreadItems[idx] = e.target.value;
+          if (ringEl) ringEl.innerHTML = renderCharRing(e.target.value.length);
+        });
+      });
+      const uploadInput = document.querySelector(`[data-upload-image="${idPrefix}"]`);
+      if (uploadInput) {
+        uploadInput.addEventListener('change', e => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            ui.composeImage = ev.target.result;
+            const wrap = document.getElementById(`${idPrefix}ImagePreviewWrap`);
+            const img = document.getElementById(`${idPrefix}ImagePreview`);
+            if (wrap && img) { img.src = ui.composeImage; wrap.classList.remove('hidden'); }
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+    }
+
+    function render() {
+      applyTheme(state.theme);
+      renderNavigationAndSidebars();
+      renderMainView();
+      wireComposer('main');
+      wireComposer('reply');
+      renderDmDrawer();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.addEventListener('click', async e => {
+      const t = e.target;
+
+      if (!t.closest('#moreMenuBtn') && !t.closest('#moreMenuPopup')) document.getElementById('moreMenuPopup')?.classList.add('hidden');
+      if (!t.closest('[data-rt-menu]') && ui.openRetweetMenuId && !t.closest('[data-repost-post]') && !t.closest('[data-quote-post]')) { ui.openRetweetMenuId = null; renderMainView(); if (window.lucide) lucide.createIcons(); }
+      if (!t.closest('[data-post-more]') && ui.openPostMoreId && !t.closest('[data-pin-post]') && !t.closest('[data-delete-post]') && !t.closest('[data-mute-user]') && !t.closest('[data-block-user]') && !t.closest('[data-embed-post]') && !t.closest('[data-report-post]')) { ui.openPostMoreId = null; renderMainView(); if (window.lucide) lucide.createIcons(); }
+
+      if (t.closest('#moreMenuBtn')) { document.getElementById('moreMenuPopup')?.classList.toggle('hidden'); return; }
+      if (t.closest('#openSettingsBtn')) { openSettingsModal(); return; }
+      if (t.closest('#openShortcutsBtn')) { openShortcutsModal(); return; }
+      if (t.closest('#openTopicsBtn')) { showToast('トピック機能は右のトレンドからタグ検索できます'); return; }
+      if (t.closest('#showExploreTrendsBtn')) { ui.activeTab = 'explore'; render(); return; }
+
+      if (t.closest('#inlineLoginBtn') || t.closest('#rightOpenAuthBtn') || t.closest('#accountMenuBtn')) { openAuthModal(); return; }
+      if (t.closest('#closeModalBtn') || t.id === 'modalRoot') { closeModal(); return; }
+
+      // Auth Actions (Preserved exact Supabase logic)
+      if (t.closest('#authLoginBtn')) {
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPassword').value;
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) { document.getElementById('authModalMsg').textContent = 'ログインできませんでした。メールとパスワードを確認してください。'; }
+        else { closeModal(); showToast('ログインしました！'); }
+        return;
+      }
+      if (t.closest('#authSignupBtn')) {
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPassword').value;
+        const username = document.getElementById('authUsername').value.trim();
+        if (username.length < 2) { document.getElementById('authModalMsg').textContent = '表示名を2文字以上で入力してください。'; return; }
+        const { data, error } = await sb.auth.signUp({ email, password, options: { data: { username } } });
+        if (error) { document.getElementById('authModalMsg').textContent = '登録できませんでした: ' + error.message; return; }
+        if (data.session) { closeModal(); showToast('登録＆ログイン完了！'); }
+        else { document.getElementById('authModalMsg').textContent = '確認メールを送りました。メール内のリンクを開いてからログインしてください。'; }
+        return;
+      }
+      if (t.closest('#authLogoutBtn')) { await sb.auth.signOut(); closeModal(); showToast('ログアウトしました'); return; }
+
+      if (t.closest('#toggleFavModeBtn')) { state.useStarFav = !state.useStarFav; saveExtras(); render(); return; }
+      if (t.closest('#toggleDmDrawerBtn')) { ui.dmDrawerOpen = !ui.dmDrawerOpen; renderDmDrawer(); if (window.lucide) lucide.createIcons(); return; }
+      const drawerDmBtn = t.closest('[data-drawer-dm]');
+      if (drawerDmBtn) { ui.activeTab = 'messages'; ui.activeDmUserId = drawerDmBtn.dataset.drawerDm; ui.dmDrawerOpen = false; render(); return; }
+
+      const navBtn = t.closest('[data-nav]');
+      if (navBtn) { ui.activeTab = navBtn.dataset.nav; ui.activePostId = null; ui.activeListId = null; if (ui.activeTab === 'profile') ui.profileUserId = state.me?.id || 'guest'; render(); return; }
+      if (t.closest('#logoBtn') || t.closest('#backHomeBtn')) { ui.activeTab = 'home'; ui.activePostId = null; render(); return; }
+      if (t.closest('#backFromDetailBtn')) { ui.activePostId = null; render(); return; }
+      if (t.closest('#backToListsBtn')) { ui.activeListId = null; render(); return; }
+
+      if (t.closest('#toggleTimelineModeBtn')) { state.timelineMode = state.timelineMode === 'latest' ? 'top' : 'latest'; saveExtras(); showToast(state.timelineMode === 'top' ? 'トップツイート表示' : '最新ツイート表示'); render(); return; }
+      const feedBtn = t.closest('[data-home-feed]');
+      if (feedBtn) { ui.homeFeed = feedBtn.dataset.homeFeed; render(); return; }
+      const expBtn = t.closest('[data-explore-filter]');
+      if (expBtn) { ui.exploreFilter = expBtn.dataset.exploreFilter; render(); return; }
+      const themeBtn = t.closest('.theme-btn');
+      if (themeBtn) { applyTheme(themeBtn.dataset.theme); return; }
+
+      if (t.closest('#openComposeBtn') || t.closest('#mobileComposeBtn')) { openComposeModal(); return; }
+      if (t.closest('#openDraftsModalBtn') || t.closest('#openDraftsModalBtn2')) { openDraftsAndScheduledModal(); return; }
+      if (t.closest('#editProfileBtn')) { openEditProfileModal(); return; }
+      if (t.closest('#mobileProfileShortcut')) { ui.activeTab = 'profile'; ui.profileUserId = state.me?.id || 'guest'; render(); return; }
+
+      if (t.closest('#saveProfileBtn') && state.me) {
+        state.profileOverrides[state.me.id] = {
+          name: document.getElementById('editName').value.trim() || getMeObj().name,
+          bio: document.getElementById('editBio').value.trim(),
+        };
+        saveExtras(); closeModal(); showToast('プロフィールを更新しました'); render(); return;
+      }
+
+      if (t.closest('#addThreadTweetBtn')) {
+        const firstTa = document.getElementById('mainComposeText');
+        if (firstTa && ui.composeThreadItems.length === 1) ui.composeThreadItems[0] = firstTa.value;
+        ui.composeThreadItems.push('');
+        render(); return;
+      }
+
+      if (t.closest('#cycleReplyScopeBtn')) {
+        const order = ['everyone', 'following', 'mentioned'];
+        ui.replyScope = order[(order.indexOf(ui.replyScope) + 1) % order.length];
+        render(); return;
+      }
+      if (t.closest('#cycleSourceBtn')) {
+        const sources = ['Z Web App', 'Z for Windows', 'Z for iPhone', 'TweetDeck'];
+        ui.tweetSource = sources[(sources.indexOf(ui.tweetSource) + 1) % sources.length];
+        render(); return;
+      }
+
+      const showUsersBtn = t.closest('[data-show-users]');
+      if (showUsersBtn) { openUserListModal(showUsersBtn.dataset.showUsers); return; }
+
+      const fsBtn = t.closest('[data-set-fontsize]');
+      if (fsBtn) { state.fontSize = fsBtn.dataset.setFontsize; saveExtras(); openSettingsModal(); renderMainView(); if (window.lucide) lucide.createIcons(); return; }
+      if (t.closest('#addMutedWordBtn')) {
+        const val = document.getElementById('addMutedWordInput')?.value.trim();
+        if (val && !state.mutedWords.includes(val)) { state.mutedWords.push(val); saveExtras(); openSettingsModal(); renderMainView(); if (window.lucide) lucide.createIcons(); }
+        return;
+      }
+      const remWordBtn = t.closest('[data-remove-word]');
+      if (remWordBtn) { state.mutedWords.splice(Number(remWordBtn.dataset.removeWord), 1); saveExtras(); openSettingsModal(); renderMainView(); if (window.lucide) lucide.createIcons(); return; }
+      if (t.closest('#unmuteAllBtn')) { state.mutedUserIds = []; state.blockedUserIds = []; saveExtras(); closeModal(); showToast('ミュートとブロックを解除しました'); render(); return; }
+
+      const pubDraftBtn = t.closest('[data-publish-draft]');
+      if (pubDraftBtn) { const d = state.drafts.splice(Number(pubDraftBtn.dataset.publishDraft), 1)[0]; closeModal(); if (d) createPost({ content: d.text }); return; }
+      const pubSchedBtn = t.closest('[data-publish-sched]');
+      if (pubSchedBtn) { const s = state.scheduledPosts.splice(Number(pubSchedBtn.dataset.publishSched), 1)[0]; closeModal(); if (s) createPost({ content: s.text }); return; }
+
+      const togglePoll = t.closest('[data-toggle-poll]');
+      if (togglePoll) { ui.composePollOpen = !ui.composePollOpen; document.getElementById(`${togglePoll.dataset.togglePoll}PollWrap`)?.classList.toggle('hidden', !ui.composePollOpen); return; }
+      const clearImg = t.closest('[data-clear-image]');
+      if (clearImg) { ui.composeImage = null; document.getElementById(`${clearImg.dataset.clearImage}ImagePreviewWrap`)?.classList.add('hidden'); return; }
+      const emojiBtn = t.closest('[data-insert-emoji]');
+      if (emojiBtn) { const ta = document.getElementById(`${emojiBtn.dataset.insertEmoji}ComposeText`); const em = ['🔥','✨','🚀','👏','💡','😂','❤️']; if (ta) { ta.value += em[Math.floor(Math.random()*em.length)]; ta.dispatchEvent(new Event('input')); } return; }
+      if (t.closest('[data-add-location]')) { ui.composeLocation = ui.composeLocation ? '' : 'Tokyo, Japan'; render(); return; }
+      if (t.closest('#clearLocationBtn')) { ui.composeLocation = ''; render(); return; }
+
+      const schedBtn = t.closest('[data-schedule-tweet]');
+      if (schedBtn) {
+        const ta = document.getElementById(`${schedBtn.dataset.scheduleTweet}ComposeText`);
+        const txt = (ta?.value || '').trim();
+        if (!txt) { showToast('テキストを入力してください'); return; }
+        state.scheduledPosts.push({ text: txt, scheduleAt: '明日 12:00' });
+        if (ta) ta.value = '';
+        saveExtras(); showToast('予約ツイートに保存しました'); return;
+      }
+      const draftBtn = t.closest('[data-save-draft]');
+      if (draftBtn) {
+        const ta = document.getElementById(`${draftBtn.dataset.saveDraft}ComposeText`);
+        if (ta && ta.value.trim()) { state.drafts.push({ text: ta.value.trim(), createdAt: Date.now() }); ta.value = ''; saveExtras(); showToast('下書きを保存しました'); }
+        return;
+      }
+
+      const submitBtn = t.closest('[data-submit-post]');
+      if (submitBtn) {
+        const prefix = submitBtn.dataset.submitPost;
+        const ta = document.getElementById(`${prefix}ComposeText`);
+        let poll = null;
+        if (ui.composePollOpen) {
+          const o1 = document.getElementById(`${prefix}PollOpt1`)?.value.trim();
+          const o2 = document.getElementById(`${prefix}PollOpt2`)?.value.trim();
+          if (o1 && o2) poll = { options: [{ id: 'opt_1', label: o1, votes: [] }, { id: 'opt_2', label: o2, votes: [] }] };
+        }
+        const ok = await createPost({
+          content: ta?.value || '',
+          image: ui.composeImage,
+          poll,
+          replyToId: submitBtn.dataset.replyTo || null,
+          quotePostId: submitBtn.dataset.quoteTo || null,
+          threadTexts: prefix === 'main' && ui.composeThreadItems.length > 1 ? ui.composeThreadItems : null,
+        });
+        if (ok) {
+          ui.composeImage = null; ui.composePollOpen = false; ui.composeLocation = ''; ui.composeThreadItems = [''];
+          if (prefix === 'modal') closeModal();
+        }
+        return;
+      }
+
+      const postMoreBtn = t.closest('[data-post-more]');
+      if (postMoreBtn) { const id = postMoreBtn.dataset.postMore; ui.openPostMoreId = ui.openPostMoreId === id ? null : id; renderMainView(); if (window.lucide) lucide.createIcons(); return; }
+      const rtMenuBtn = t.closest('[data-rt-menu]');
+      if (rtMenuBtn) { const id = rtMenuBtn.dataset.rtMenu; ui.openRetweetMenuId = ui.openRetweetMenuId === id ? null : id; renderMainView(); if (window.lucide) lucide.createIcons(); return; }
+
+      const embedBtn = t.closest('[data-embed-post]');
+      if (embedBtn) { const p = state.posts.find(x => x.id === embedBtn.dataset.embedPost); ui.openPostMoreId = null; if (p) copyText(`<blockquote>${escapeHtml(p.content)} — @${p.username}</blockquote>`, '埋め込みHTMLをコピーしました'); renderMainView(); return; }
+      const reportBtn = t.closest('[data-report-post]');
+      if (reportBtn) { ui.openPostMoreId = null; showToast('ツイートを報告しました'); renderMainView(); return; }
+
+      const lbImg = t.closest('[data-lightbox-img]');
+      if (lbImg) { openModal(`<div class="relative max-w-3xl w-full mt-8 flex justify-center"><img src="${lbImg.dataset.lightboxImg}" class="max-h-[85vh] rounded-2xl shadow-2xl" /><button id="closeModalBtn" class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 text-white flex items-center justify-center"><i data-lucide="x" class="w-5 h-5"></i></button></div>`); return; }
+
+      const likeBtn = t.closest('[data-like-post]');
+      if (likeBtn) { toggleLike(likeBtn.dataset.likePost); return; }
+      const repostBtn = t.closest('[data-repost-post]');
+      if (repostBtn) { toggleRepost(repostBtn.dataset.repostPost); return; }
+      const quoteBtn = t.closest('[data-quote-post]');
+      if (quoteBtn) { ui.openRetweetMenuId = null; openComposeModal({ quotePostId: quoteBtn.dataset.quotePost }); return; }
+      const replyBtn = t.closest('[data-reply-post]');
+      if (replyBtn) { ui.activePostId = replyBtn.dataset.replyPost; render(); return; }
+      const bmBtn = t.closest('[data-bookmark-post]');
+      if (bmBtn) { toggleBookmark(bmBtn.dataset.bookmarkPost); return; }
+      const shareBtn = t.closest('[data-share-post]');
+      if (shareBtn) { copyText(`${window.location.href.split('#')[0]}#tweet-${shareBtn.dataset.sharePost}`, 'リンクをコピーしました'); return; }
+      const delBtn = t.closest('[data-delete-post]');
+      if (delBtn) { deletePost(delBtn.dataset.deletePost); return; }
+      const pinBtn = t.closest('[data-pin-post]');
+      if (pinBtn) { togglePin(pinBtn.dataset.pinPost); return; }
+      const muteBtn = t.closest('[data-mute-user]');
+      if (muteBtn) { state.mutedUserIds.push(muteBtn.dataset.muteUser); ui.openPostMoreId = null; saveExtras(); showToast('ミュートしました'); render(); return; }
+      const blockBtn = t.closest('[data-block-user]');
+      if (blockBtn) { state.blockedUserIds.push(blockBtn.dataset.blockUser); ui.openPostMoreId = null; saveExtras(); showToast('ブロックしました'); render(); return; }
+      const voteBtn = t.closest('[data-vote-post]');
+      if (voteBtn) { votePoll(voteBtn.dataset.votePost, voteBtn.dataset.voteOpt); return; }
+      const followBtn = t.closest('[data-follow-user]');
+      if (followBtn) { toggleFollow(followBtn.dataset.followUser); return; }
+
+      const profBtn = t.closest('[data-open-profile]');
+      if (profBtn) { closeModal(); ui.activeTab = 'profile'; ui.profileUserId = profBtn.dataset.openProfile; ui.activePostId = null; render(); return; }
+      const profTabBtn = t.closest('[data-profile-tab]');
+      if (profTabBtn) { ui.profileTab = profTabBtn.dataset.profileTab; render(); return; }
+
+      const hashBtn = t.closest('[data-hashtag]');
+      if (hashBtn) { ui.searchQuery = hashBtn.dataset.hashtag; ui.activeTab = 'explore'; ui.activePostId = null; document.getElementById('globalSearchInput').value = ui.searchQuery; render(); return; }
+
+      const openPostEl = t.closest('[data-open-post]');
+      if (openPostEl) { ui.activePostId = openPostEl.dataset.openPost; render(); return; }
+
+      const dmUserBtn = t.closest('[data-dm-user]');
+      if (dmUserBtn) { ui.activeDmUserId = dmUserBtn.dataset.dmUser; render(); return; }
+      const sendDmBtn = t.closest('#sendDmBtn');
+      if (sendDmBtn) { sendDm(sendDmBtn.dataset.dmTarget, document.getElementById('dmInput')?.value || ''); return; }
+
+      if (t.closest('#resetFilterBtn') || t.closest('#clearSearchBtn')) { ui.searchQuery = ''; document.getElementById('globalSearchInput').value = ''; document.getElementById('clearSearchBtn').classList.add('hidden'); render(); return; }
+    });
+
+    document.getElementById('globalSearchInput').addEventListener('input', e => {
+      ui.searchQuery = e.target.value;
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !ui.searchQuery);
+      renderMainView();
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.addEventListener('input', e => {
+      if (e.target.id === 'exploreSearchInput') {
+        ui.searchQuery = e.target.value;
+        const pos = e.target.selectionStart;
+        renderMainView();
+        if (window.lucide) lucide.createIcons();
+        const nextInput = document.getElementById('exploreSearchInput');
+        if (nextInput) { nextInput.focus(); nextInput.setSelectionRange(pos, pos); }
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      const tag = e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        if (e.key === 'Enter' && e.target.id === 'dmInput') {
+          const btn = document.getElementById('sendDmBtn');
+          if (btn) sendDm(btn.dataset.dmTarget, e.target.value);
+        }
+        return;
+      }
+      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openComposeModal(); return; }
+      if (e.key === '/') { e.preventDefault(); document.getElementById('globalSearchInput')?.focus(); return; }
+      if (e.key === '?') { e.preventDefault(); openShortcutsModal(); return; }
+      if (e.key === 'j' || e.key === 'J') {
+        if (ui.renderedPostIds.length) { ui.selectedPostIdx = Math.min(ui.renderedPostIds.length - 1, ui.selectedPostIdx + 1); renderMainView(); if (window.lucide) lucide.createIcons(); }
+        return;
+      }
+      if (e.key === 'k' || e.key === 'K') {
+        if (ui.renderedPostIds.length) { ui.selectedPostIdx = Math.max(0, ui.selectedPostIdx - 1); renderMainView(); if (window.lucide) lucide.createIcons(); }
+        return;
+      }
+      if ((e.key === 'l' || e.key === 'L') && ui.selectedPostIdx >= 0) {
+        const pid = ui.renderedPostIds[ui.selectedPostIdx];
+        if (pid) toggleLike(pid);
+        return;
+      }
+      if ((e.key === 'r' || e.key === 'R') && ui.selectedPostIdx >= 0) {
+        const pid = ui.renderedPostIds[ui.selectedPostIdx];
+        if (pid) { ui.activePostId = pid; render(); }
+      }
+    });
+
+    render();
+    loadPosts();
+  </script>
 </body>
 </html>
