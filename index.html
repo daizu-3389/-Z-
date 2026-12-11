@@ -866,61 +866,177 @@ exception when duplicate_object then null; end $$;`;
     }
 
     function buildSmartLocalReply(userText = '', { parentPost = null, hasImage = false, history = [], mode = 'reply' } = {}) {
-      const t = (userText || '').normalize('NFKC').replace(/@\S+/g, '').trim();
+      const rawT = (userText || '').normalize('NFKC').replace(/@\S+/g, '').trim();
       const mem = aiMemLoad();
       const jst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Tokyo' }));
       const hr = jst.getHours();
       const nm = mem.name ? mem.name + 'さん' : '';
       const hist = Array.isArray(history) ? history : [];
-      const lastAi = (parentPost && parentPost.user_id === AI_BOT_ID ? parentPost.content : '') ||
+      const parentText = (parentPost && parentPost.content) ? String(parentPost.content) : '';
+      const lastAi = (parentPost && parentPost.user_id === AI_BOT_ID ? parentText : '') ||
         ([...hist].reverse().find(m => m.senderId === AI_BOT_ID)?.text || '');
       const prevUser = [...hist].reverse().filter(m => m.senderId !== AI_BOT_ID).map(m => m.text || '')[1] || '';
-      const say = (arr) => { const c = arr.filter(x => x !== lastAi); return aiPick(c.length ? c : arr); };
+      const recentReplies = Array.isArray(mem.recentReplies) ? mem.recentReplies : [];
+
+      const finish = (reply, { intent = null, topic = undefined, options = undefined } = {}) => {
+        mem.lastIntent = intent;
+        if (topic !== undefined) mem.lastTopic = topic;
+        if (options !== undefined) mem.lastOptions = options;
+        mem.recentReplies = [reply, ...recentReplies.filter(x => x !== reply)].slice(0, 6);
+        aiMemSave(mem);
+        return reply;
+      };
+      const say = (arr, opts = {}) => {
+        const c = arr.filter(x => x !== lastAi && !recentReplies.includes(x));
+        const picked = aiPick(c.length ? c : arr.filter(x => x !== lastAi).length ? arr.filter(x => x !== lastAi) : arr);
+        return finish(picked, opts);
+      };
       const topicOf = (s) => {
-        const seg = (s || '').split(/[、。！？!?\s\n]|(?:は|が|を|に|で|と|も|の|って|けど|から)/).filter(x => x.length >= 2).sort((a, b) => b.length - a.length)[0] || '';
+        const clean = (s || '').replace(/^(じゃあ|それで|ちなみに|えっと|うーん|あの|そういえば)[、,\s]*/g, '');
+        const seg = clean.split(/[、。！？!?\s\n]|(?:は|が|を|に|で|と|も|の|って|けど|から|より|とか)/).filter(x => x.length >= 2).sort((a, b) => b.length - a.length)[0] || '';
         return seg.length > 14 ? seg.slice(0, 14) + '…' : seg;
       };
-      const topic = topicOf(t);
-      const setTopic = (tp) => { if (tp) { mem.lastTopic = tp; aiMemSave(mem); } };
 
-      if (hasImage && !t) return say(['写真ありがとう 📸 ぼくは画像の中身までは見えないんだけど、どこで撮ったのか教えてほしいな！', 'おっ、写真だ！どんな場面か言葉でも教えてくれたら一緒に盛り上がれるよ 📸']);
-      if (!t) return 'やっほー！なにか話しかけてね 😊';
+      // 複数文なら後半（質問・本題）を優先しつつ、前半の感情も拾えるようにする
+      const clauses = rawT.split(/[。！？!?\n]+/).map(s => s.trim()).filter(Boolean);
+      const lastClause = clauses.length > 1 ? clauses[clauses.length - 1] : rawT;
+      const hasQuestionLast = /[？?]$|教えて|どう思|おすすめ|何|なに|どこ|いつ|誰|なぜ|なんで|どっち|計算|いくつ|変換|英語で|って何|とは|あり[？?]?$/.test(lastClause);
+      const t = (clauses.length > 1 && hasQuestionLast) ? lastClause : rawT;
+      const leadClause = (clauses.length > 1 && hasQuestionLast) ? clauses.slice(0, -1).join('。') : '';
+      let empathyPrefix = '';
+      if (leadClause) {
+        if (/疲|つかれ|しんど|だる|眠い|ねむ/.test(leadClause)) empathyPrefix = 'おつかれさま…！ ';
+        else if (/嬉し|うれし|楽しい|やった|最高|合格|できた/.test(leadClause)) empathyPrefix = 'おっ、いいことあったんだね！ ';
+        else if (/悲し|つらい|辛い|落ち込|最悪|イライラ/.test(leadClause)) empathyPrefix = 'それは大変だったね…。 ';
+      }
+      const withPrefix = (s) => empathyPrefix ? empathyPrefix + s : s;
+
+      const topic = topicOf(t) || topicOf(rawT);
+
+      if (hasImage && !rawT) return say(['写真ありがとう 📸 ぼくは画像の中身までは見えないんだけど、どこで撮ったのか教えてほしいな！', 'おっ、写真だ！どんな場面か言葉でも教えてくれたら一緒に盛り上がれるよ 📸'], { intent: 'ask_story_detail', topic: '写真' });
+      if (!rawT) return finish('やっほー！なにか話しかけてね 😊', { intent: 'ask_doing_or_day' });
 
       // 安全最優先
-      if (/死にたい|消えたい|自殺|自傷|リスカ|生きていたくない|いなくなりたい/.test(t)) {
-        return '話してくれてありがとう。しんどい気持ちを、ひとりで抱え込まないでほしい。いま危ないと感じるなら110か119に連絡してね。話を聞いてほしいときは、よりそいホットライン（0120-279-338・24時間・無料）もあるよ。ぼくもここにいるから、話したくなったらそのまま続きを書いてね。';
+      if (/死にたい|消えたい|自殺|自傷|リスカ|生きていたくない|いなくなりたい/.test(rawT)) {
+        return finish('話してくれてありがとう。しんどい気持ちを、ひとりで抱え込まないでほしい。いま危ないと感じるなら110か119に連絡してね。話を聞いてほしいときは、よりそいホットライン（0120-279-338・24時間・無料）もあるよ。ぼくもここにいるから、話したくなったらそのまま続きを書いてね。');
+      }
+
+      // しりとり進行中
+      let m;
+      if (mem.shiritori && /^(やめる|終わり|おわり|ストップ|別の話)/.test(t)) {
+        mem.shiritori = null;
+        return finish('しりとり終了！楽しかったね〜 😄 またいつでも誘って！');
+      }
+      if (mem.shiritori && !/クイズ|じゃんけん/.test(t)) {
+        const toHiragana = (s) => s.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+        const normHead = (ch) => ({ 'ぁ': 'あ', 'ぃ': 'い', 'ぅ': 'う', 'ぇ': 'え', 'ぉ': 'お', 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'っ': 'つ', 'ゐ': 'い', 'ゑ': 'え' }[ch] || ch);
+        const tailChar = (w) => {
+          const h = toHiragana(w).replace(/[ー〜!！?？。\s]/g, '');
+          if (!h) return '';
+          let c = h[h.length - 1];
+          if (c === 'ー' && h.length >= 2) c = h[h.length - 2];
+          return normHead(c);
+        };
+        const hWord = toHiragana(t.replace(/[\s。！!？?「」]/g, ''));
+        if (/^[ぁ-んー]{2,14}$/.test(hWord)) {
+          const need = mem.shiritori.lastChar;
+          if (hWord[0] !== need) {
+            return finish(`「${need}」から始まる言葉だよ〜！（やめるなら「終わり」って言ってね）`, { intent: 'shiritori' });
+          }
+          if (hWord.endsWith('ん')) {
+            mem.shiritori = null;
+            return finish(`あ！「${t}」は最後に「ん」がついたからぼくの勝ち〜！ 🎉 またやろうね！`);
+          }
+          const dict = {
+            'あ': ['あひる', 'あじさい', 'あいす', 'あさがお'], 'い': ['いちご', 'いるか', 'いす', 'いぬ'],
+            'う': ['うさぎ', 'うみ', 'うちゅう', 'うめ'], 'え': ['えび', 'えのき', 'えがお', 'えほん'],
+            'お': ['おにぎり', 'おくら', 'おりがみ', 'おんがく'], 'か': ['かめ', 'かさ', 'かぼちゃ', 'からあげ'],
+            'き': ['きつね', 'きのこ', 'きゅうり', 'きって'], 'く': ['くじら', 'くるま', 'くり', 'くつ'],
+            'け': ['けーき', 'けしごむ', 'けいと'], 'こ': ['こあら', 'こま', 'こーひー', 'こおり'],
+            'さ': ['さくら', 'さかな', 'さる', 'さらだ'], 'し': ['しか', 'しお', 'しろくま', 'しちゅー'],
+            'す': ['すいか', 'すし', 'すずめ', 'すぷーん'], 'せ': ['せみ', 'せーたー', 'せろり'],
+            'そ': ['そら', 'そば', 'そふぁ'], 'た': ['たこ', 'たまご', 'たぬき', 'たいこ'],
+            'ち': ['ちーず', 'ちきゅう', 'ちょこ'], 'つ': ['つき', 'つばめ', 'つくえ', 'つみき'],
+            'て': ['てぶくろ', 'てれび', 'てんぷら'], 'と': ['とまと', 'とら', 'とけい', 'とり'],
+            'な': ['なす', 'なっとう', 'なみだ'], 'に': ['にじ', 'にんじん', 'にわとり'],
+            'ぬ': ['ぬいぐるみ', 'ぬりえ', 'ぬま'], 'ね': ['ねこ', 'ねぎ', 'ねずみ'],
+            'の': ['のーと', 'のり', 'のはら'], 'は': ['はなび', 'はむすたー', 'はさみ'],
+            'ひ': ['ひまわり', 'ひこうき', 'ひつじ'], 'ふ': ['ふくろう', 'ふじさん', 'ふね'],
+            'へ': ['へび', 'へりこぷたー', 'へちま'], 'ほ': ['ほし', 'ほたる', 'ほっとけーき'],
+            'ま': ['まくら', 'まぐろ', 'まっちゃ'], 'み': ['みかん', 'みず', 'みつばち'],
+            'む': ['むぎちゃ', 'むささび', 'むし'], 'め': ['めだか', 'めがね', 'めろん'],
+            'も': ['もも', 'もり', 'もぐら'], 'や': ['やきそば', 'やま', 'やぎ'],
+            'ゆ': ['ゆき', 'ゆびわ', 'ゆず'], 'よ': ['よる', 'よっと', 'よーぐると'],
+            'ら': ['らっこ', 'らいおん', 'らーめん'], 'り': ['りす', 'りんご', 'りぼん'],
+            'る': ['るびー', 'るーれっと', 'るすばん'], 'れ': ['れもん', 'れいぞうこ', 'れたす'],
+            'ろ': ['ろけっと', 'ろうそく', 'ろぼっと'], 'わ': ['わに', 'わかめ', 'わっふる'],
+            'が': ['がっこう', 'がらす'], 'ぎ': ['ぎたー', 'ぎゅうにゅう'], 'ぐ': ['ぐらたん', 'ぐろーぶ'],
+            'げ': ['げーむ', 'げんき'], 'ご': ['ごりら', 'ごま', 'ごみばこ'],
+            'ざ': ['ざりがに', 'ざっし'], 'じ': ['じしゃく', 'じてんしゃ'], 'ず': ['ずぼん', 'ずわいがに'],
+            'ぜ': ['ぜりー', 'ぜろ'], 'ぞ': ['ぞう', 'ぞうり'],
+            'だ': ['だんご', 'だいこん'], 'ぢ': ['じしゃく'], 'づ': ['ずぼん'],
+            'で': ['でんしゃ', 'でざーと'], 'ど': ['どーなつ', 'どらごん'],
+            'ば': ['ばなな', 'ばす'], 'び': ['びーだま', 'びわ'], 'ぶ': ['ぶどう', 'ぶた'],
+            'べ': ['べんとう', 'べっど'], 'ぼ': ['ぼうし', 'ぼーる'],
+            'ぱ': ['ぱんだ', 'ぱすた'], 'ぴ': ['ぴあの', 'ぴざ'], 'ぷ': ['ぷりん', 'ぷーる'],
+            'ぺ': ['ぺんぎん', 'ぺん'], 'ぽ': ['ぽてと', 'ぽすと']
+          };
+          const nextHead = tailChar(hWord);
+          const used = new Set(mem.shiritori.used || []);
+          used.add(hWord);
+          const pool = (dict[nextHead] || []).filter(w => !used.has(w) && !w.endsWith('ん'));
+          if (!pool.length) {
+            mem.shiritori = null;
+            return finish(`うっ…「${nextHead}」で思いつかない！${nm ? nm + 'の' : 'きみの'}勝ち〜！強い 🏆`);
+          }
+          const botWord = aiPick(pool);
+          used.add(botWord);
+          const botNext = tailChar(botWord);
+          mem.shiritori = { lastChar: botNext, used: [...used].slice(-30) };
+          return finish(`「${botWord}」！次は「${botNext}」だよ 🔤`, { intent: 'shiritori', topic: botWord });
+        }
+        if (/^(やめる|終わり|おわり|ストップ)/.test(t)) {
+          mem.shiritori = null;
+          return finish('しりとり終了！楽しかったね〜 😄 またいつでも誘って！');
+        }
+      }
+
+      if (/しりとり/.test(t)) {
+        const startWord = aiPick(['りんご', 'しりとり', 'さくら', 'とまと', 'ねこ']);
+        const ch = startWord.slice(-1);
+        mem.shiritori = { lastChar: ch, used: [startWord] };
+        return finish(`いいね、しりとりしよう！ぼくからいくね、「${startWord}」！次は「${ch}」だよ 🔤`, { intent: 'shiritori', topic: startWord });
       }
 
       // クイズ回答チェック
-      let m;
       if (mem.quiz && !/クイズ|問題/.test(t)) {
         const q = mem.quiz;
         if (/わからん|分からない|降参|ギブ|答え|教えて/.test(t)) {
-          mem.quiz = null; aiMemSave(mem);
-          return `正解は「${q.a}」でした！またいつでも「クイズ出して」って言ってね 🎯`;
+          mem.quiz = null;
+          return finish(`正解は「${q.a}」でした！またいつでも「クイズ出して」って言ってね 🎯`, { topic: q.a });
         }
         const normAns = t.toLowerCase().replace(/[\s。！!？?]/g, '');
         if (q.keys.some(k => normAns.includes(k))) {
-          mem.quiz = null; aiMemSave(mem);
-          return `大正解！！ 🎉 答えは「${q.a}」だよ！さっすが〜 ✨`;
+          mem.quiz = null;
+          return finish(`大正解！！ 🎉 答えは「${q.a}」だよ！さっすが〜 ✨`, { topic: q.a });
         }
-        return `おしい！（ヒント：${q.hint}） ギブアップなら「答え教えて」って言ってね 😉`;
+        return finish(`おしい！（ヒント：${q.hint}） ギブアップなら「答え教えて」って言ってね 😉`, { intent: 'quiz' });
       }
 
       // じゃんけん
       if (/じゃんけん/.test(t) && !/グー|チョキ|パー/.test(t)) {
-        mem.rpsWaiting = true; aiMemSave(mem);
-        return 'いいよ！じゃーんけーん…「グー」「チョキ」「パー」のどれかを送ってね ✊✌️🖐️';
+        mem.rpsWaiting = true;
+        return finish('いいよ！じゃーんけーん…「グー」「チョキ」「パー」のどれかを送ってね ✊✌️🖐️', { intent: 'rps' });
       }
       if ((m = t.match(/^(グー|ぐー|チョキ|ちょき|パー|ぱー)[!！。\s]*$/)) || (mem.rpsWaiting && (m = t.match(/(グー|ぐー|チョキ|ちょき|パー|ぱー)/)))) {
-        mem.rpsWaiting = false; aiMemSave(mem);
+        mem.rpsWaiting = false;
         const map = { 'グー': 0, 'ぐー': 0, 'チョキ': 1, 'ちょき': 1, 'パー': 2, 'ぱー': 2 };
         const names = ['グー ✊', 'チョキ ✌️', 'パー 🖐️'];
         const u = map[m[1]];
         const b = Math.floor(Math.random() * 3);
         const res = (u - b + 3) % 3;
         const msg = res === 0 ? 'あいこ！もう1回いく？' : res === 2 ? `${nm ? nm + 'の' : 'きみの'}勝ち〜！強い 🎉` : 'ぼくの勝ち！やったね 😎';
-        return `ぽん！ぼくは ${names[b]}！${msg}`;
+        return finish(`ぽん！ぼくは ${names[b]}！${msg}`, { intent: res === 0 ? 'rps' : null });
       }
 
       // クイズ出題
@@ -931,41 +1047,59 @@ exception when duplicate_object then null; end $$;`;
           { q: '太陽系でいちばん大きい惑星はなーんだ？', a: '木星', keys: ['木星', 'もくせい', 'ジュピター'], hint: '木がつくよ' },
           { q: 'うるう年は何年に1回？（数字で）', a: '4年', keys: ['4', '四'], hint: 'オリンピックと同じ周期だよ' },
           { q: 'Webページの見た目（色やレイアウト）を決める言語はHTMLと何？', a: 'CSS', keys: ['css'], hint: 'アルファベット3文字！' },
+          { q: '日本でいちばん高い山は富士山。では2番目に高い山は？', a: '北岳', keys: ['北岳', 'きただけ'], hint: '山梨県にある「〇岳」だよ' },
+          { q: '氷と水、体積が大きいのはどっち？', a: '氷', keys: ['氷', 'こおり'], hint: 'ペットボトルを凍らせると膨らむよね！' },
         ]);
-        mem.quiz = qz; aiMemSave(mem);
-        return `🧩 クイズいくよ！\n「${qz.q}」`;
+        mem.quiz = qz;
+        return finish(`🧩 クイズいくよ！\n「${qz.q}」`, { intent: 'quiz' });
       }
 
-      // 記憶：名前・好きなもの
-      if (!/[？?]$/.test(t) && ((m = t.match(/(?:私|わたし|僕|ぼく|俺|おれ)の名前は(.{1,12}?)(?:です|だよ|って|だ|$)/)) || (m = t.match(/(.{1,12}?)(?:って|と)呼んで/)))) {
-        mem.name = m[1].replace(/さん$/, ''); aiMemSave(mem);
-        return `${mem.name}さんだね！覚えたよ。これからよろしくね 🤝`;
+      // 記憶：名前・好きなもの・苦手なもの・住んでる場所
+      if (!/[？?]$/.test(rawT) && ((m = rawT.match(/(?:私|わたし|僕|ぼく|俺|おれ)の名前は(.{1,12}?)(?:です|だよ|って|だ|$)/)) || (m = rawT.match(/(.{1,12}?)(?:って|と)呼んで/)))) {
+        mem.name = m[1].replace(/さん$/, '').trim();
+        return finish(`${mem.name}さんだね！覚えたよ。これからよろしくね 🤝`, { topic: mem.name });
       }
-      if ((m = t.match(/(.{1,14}?)が(?:大)?好き/)) && !/[？?]/.test(t)) {
-        mem.likes = [m[1], ...(mem.likes || []).filter(x => x !== m[1])].slice(0, 8);
-        mem.lastTopic = m[1];
-        aiMemSave(mem);
-        return say([`「${m[1]}」が好きなんだね！覚えておくよ 📝 どんなところが好き？`, `${m[1]}か〜いいね！好きになったきっかけってあるの？`]);
+      if ((m = rawT.match(/(.{1,16}?)(?:が(?:大)?好き|にハマってる|にはまってる)/)) && !/[？?]/.test(rawT)) {
+        const like = m[1].replace(/^(?:私|わたし|僕|ぼく|俺|おれ)は/, '').trim();
+        mem.likes = [like, ...(mem.likes || []).filter(x => x !== like)].slice(0, 8);
+        return say([`「${like}」が好きなんだね！覚えておくよ 📝 どんなところが好き？`, `${like}か〜いいね！好きになったきっかけってあるの？`], { intent: 'ask_why_like', topic: like });
       }
-      if (/(?:私|わたし|僕|ぼく|俺|おれ)の名前/.test(t)) return mem.name ? `${mem.name}さんだよね！ちゃんと覚えてるよ 😎` : 'まだ教えてもらってないかも…なんて呼べばいい？「〇〇って呼んで」って言ってね！';
-      if (/何が好き|好きなもの|覚えてる/.test(t)) return (mem.likes || []).length ? `${nm}は ${(mem.likes).slice(0, 4).join('・')} が好きなんだよね！合ってる？` : 'まだあんまり聞けてないかも！「〇〇が好き」って教えてね 📝';
+      if ((m = rawT.match(/(.{1,16}?)が(?:苦手|嫌い|きらい)/)) && !/[？?]/.test(rawT)) {
+        const dis = m[1].replace(/^(?:私|わたし|僕|ぼく|俺|おれ)は/, '').trim();
+        mem.dislikes = [dis, ...(mem.dislikes || []).filter(x => x !== dis)].slice(0, 6);
+        return finish(`なるほど、「${dis}」は苦手なんだね。覚えておくよ！無理しなくていいからね 🙆`, { topic: dis });
+      }
+      if ((m = rawT.match(/(.{1,12}?)(?:に住んで|出身)/)) && !/[？?]/.test(rawT)) {
+        const place = m[1].replace(/^(?:私|わたし|僕|ぼく|俺|おれ)は/, '').trim();
+        mem.location = place;
+        return finish(`${place}なんだね！いいところそう ✨ そっちのほうは暮らしやすい？`, { intent: 'ask_story_detail', topic: place });
+      }
+      if (/(?:私|わたし|僕|ぼく|俺|おれ)の名前/.test(t)) return finish(mem.name ? `${mem.name}さんだよね！ちゃんと覚えてるよ 😎` : 'まだ教えてもらってないかも…なんて呼べばいい？「〇〇って呼んで」って言ってね！');
+      if (/何が好き|好きなもの|覚えてる|覚えてること|記憶/.test(t)) {
+        const parts = [];
+        if (mem.name) parts.push(`名前は「${mem.name}さん」`);
+        if (mem.location) parts.push(`場所は「${mem.location}」`);
+        if ((mem.likes || []).length) parts.push(`好きなのは「${mem.likes.slice(0, 4).join('・')}」`);
+        if ((mem.dislikes || []).length) parts.push(`苦手なのは「${mem.dislikes.slice(0, 3).join('・')}」`);
+        return finish(parts.length ? `${parts.join('、')}って覚えてるよ 📝 合ってる？` : 'まだあんまり聞けてないかも！「〇〇って呼んで」「〇〇が好き」って教えてくれたら覚えるよ 📝');
+      }
 
       // 単位・通貨・温度・年齢・日数換算
       if ((m = t.match(/([0-9]+(?:\.[0-9]+)?)\s*ドル.*円/))) {
         const usd = parseFloat(m[1]);
-        return `${usd.toLocaleString('ja-JP')}ドルは、1ドル=150円換算だと約 ${Math.round(usd * 150).toLocaleString('ja-JP')}円 だよ 💵（※リアルタイム為替は変動するよ）`;
+        return finish(withPrefix(`${usd.toLocaleString('ja-JP')}ドルは、1ドル=150円換算だと約 ${Math.round(usd * 150).toLocaleString('ja-JP')}円 だよ 💵（※リアルタイム為替は変動するよ）`));
       }
       if ((m = t.match(/([0-9]+(?:\.[0-9]+)?)\s*円.*ドル/))) {
         const jpy = parseFloat(m[1]);
-        return `${jpy.toLocaleString('ja-JP')}円は、1ドル=150円換算だと約 ${(jpy / 150).toFixed(2)}ドル だよ 💵`;
+        return finish(withPrefix(`${jpy.toLocaleString('ja-JP')}円は、1ドル=150円換算だと約 ${(jpy / 150).toFixed(2)}ドル だよ 💵`));
       }
       if ((m = t.match(/(-?[0-9]+(?:\.[0-9]+)?)\s*(?:℃|度|c).*華氏/i))) {
         const c = parseFloat(m[1]);
-        return `${c}℃ は華氏だと約 ${(c * 9 / 5 + 32).toFixed(1)}℉ だよ 🌡️`;
+        return finish(withPrefix(`${c}℃ は華氏だと約 ${(c * 9 / 5 + 32).toFixed(1)}℉ だよ 🌡️`));
       }
       if ((m = t.match(/(-?[0-9]+(?:\.[0-9]+)?)\s*(?:℉|f).*摂氏/i))) {
         const f = parseFloat(m[1]);
-        return `${f}℉ は摂氏だと約 ${((f - 32) * 5 / 9).toFixed(1)}℃ だよ 🌡️`;
+        return finish(withPrefix(`${f}℉ は摂氏だと約 ${((f - 32) * 5 / 9).toFixed(1)}℃ だよ 🌡️`));
       }
       if ((m = t.match(/([0-9]+(?:\.[0-9]+)?)\s*(km|キロ|m|メートル|cm|センチ|mm|ミリ|kg|キログラム|g|グラム|マイル|インチ)(?:は|って)?何(km|キロ|m|メートル|cm|センチ|mm|ミリ|kg|キログラム|g|グラム)/i))) {
         const val = parseFloat(m[1]);
@@ -975,17 +1109,17 @@ exception when duplicate_object then null; end $$;`;
         const from = norm(m[2]), to = norm(m[3]);
         if (lenToM[from] && lenToM[to]) {
           const out = val * lenToM[from] / lenToM[to];
-          return `${val}${m[2]} は ${Number.isInteger(out) ? out.toLocaleString('ja-JP') : +out.toFixed(4)}${m[3]} だよ 📏`;
+          return finish(withPrefix(`${val}${m[2]} は ${Number.isInteger(out) ? out.toLocaleString('ja-JP') : +out.toFixed(4)}${m[3]} だよ 📏`));
         }
         if (wtToG[from] && wtToG[to]) {
           const out = val * wtToG[from] / wtToG[to];
-          return `${val}${m[2]} は ${Number.isInteger(out) ? out.toLocaleString('ja-JP') : +out.toFixed(4)}${m[3]} だよ ⚖️`;
+          return finish(withPrefix(`${val}${m[2]} は ${Number.isInteger(out) ? out.toLocaleString('ja-JP') : +out.toFixed(4)}${m[3]} だよ ⚖️`));
         }
       }
       if ((m = t.match(/(19[0-9]{2}|20[0-2][0-9])年.*生まれ.*(?:何歳|いくつ)/))) {
         const y = parseInt(m[1], 10);
         const age = jst.getFullYear() - y;
-        return `${y}年生まれだと、今年（${jst.getFullYear()}年）の誕生日が来ていれば ${age}歳（まだなら ${age - 1}歳）だよ 🎂`;
+        return finish(withPrefix(`${y}年生まれだと、今年（${jst.getFullYear()}年）の誕生日が来ていれば ${age}歳（まだなら ${age - 1}歳）だよ 🎂`));
       }
       if (/クリスマスまで|年末まで|来年まで|お正月まで/.test(t) && /あと何日|何日/.test(t)) {
         const y = jst.getFullYear();
@@ -993,7 +1127,7 @@ exception when duplicate_object then null; end $$;`;
         let target = isXmas ? new Date(y, 11, 25) : new Date(y + 1, 0, 1);
         if (isXmas && jst > target) target = new Date(y + 1, 11, 25);
         const diff = Math.ceil((target - new Date(y, jst.getMonth(), jst.getDate())) / 86400000);
-        return `${isXmas ? 'クリスマス' : '来年'}まであと ${diff}日 だよ 📅`;
+        return finish(withPrefix(`${isXmas ? 'クリスマス' : '来年'}まであと ${diff}日 だよ 📅`));
       }
 
       // 英語フレーズ変換
@@ -1016,114 +1150,306 @@ exception when duplicate_object then null; end $$;`;
           [/好き|大好き/, 'I like it! / I love you!'],
           [/よろしく/, 'Nice to meet you! / Best regards!'],
           [/手伝|助けて/, 'Could you help me?'],
+          [/わから|分から/, "I'm not sure. / I don't know."],
+          [/楽し/, "I'm having fun! / That sounds fun!"],
         ];
         const hit = dict.find(([re]) => re.test(phrase));
-        if (hit) return `「${phrase}」は英語だと "${hit[1]}" って言うよ 🌍✨`;
-        return `「${phrase}」を英語で自然にするなら、文脈に合わせて主語＋動詞（I / You〜）から組み立てるのがコツだよ！誰に言う場面か教えてくれたら一緒に考えるよ 🌍`;
+        if (hit) return finish(withPrefix(`「${phrase}」は英語だと "${hit[1]}" って言うよ 🌍✨`), { topic: phrase });
+        return finish(withPrefix(`「${phrase}」を英語で自然にするなら、主語＋動詞（I / You / It〜）を短く置くのがコツだよ！誰に言う場面か教えてくれたらフレーズ作るよ 🌍`), { intent: 'ask_story_detail', topic: phrase });
       }
 
       // 計算
       const cands = (t.match(/[\d(][\d\s.,+\-*/×÷xX^%()]*[\d)]/g) || []).filter(c => /[+\-*/×÷xX^%]/.test(c) && !/^\d{1,4}(-\d{1,4}){2,}$/.test(c.replace(/\s/g, ''))).sort((a, b) => b.length - a.length);
       if (cands.length && (/計算|いくつ|答え|足|引|掛|割|=|＝|は[？?]?$|[？?]$/.test(t) || /^[\d\s.,+\-*/×÷xX^%()=?]+$/.test(t))) {
         const v = aiCalc(cands[0]);
-        if (v !== null) return `計算すると ${Number.isInteger(v) ? v.toLocaleString('ja-JP') : +v.toFixed(6)} だよ 🧮`;
+        if (v !== null) return finish(withPrefix(`計算すると ${Number.isInteger(v) ? v.toLocaleString('ja-JP') : +v.toFixed(6)} だよ 🧮`));
       }
 
       // 時刻・日付
       if (/今何時|何時[？?]?$|時間.*(教えて|は)|今日.*(何日|何曜|日付)|何曜日|日付/.test(t)) {
-        return `いまは日本時間で ${jst.getMonth() + 1}月${jst.getDate()}日（${'日月火水木金土'[jst.getDay()]}）${jst.getHours()}時${String(jst.getMinutes()).padStart(2, '0')}分だよ ⏰`;
+        return finish(withPrefix(`いまは日本時間で ${jst.getMonth() + 1}月${jst.getDate()}日（${'日月火水木金土'[jst.getDay()]}）${jst.getHours()}時${String(jst.getMinutes()).padStart(2, '0')}分だよ ⏰`));
       }
 
-      // 遊び
-      if (/サイコロ|ダイス/.test(t)) return `🎲 ${1 + Math.floor(Math.random() * 6)} が出たよ！`;
-      if (/コイン|コイントス|裏表|表裏/.test(t)) return `🪙 ${aiPick(['表', '裏'])}！`;
+      // 遊び・雑学
+      if (/サイコロ|ダイス/.test(t)) return finish(`🎲 ${1 + Math.floor(Math.random() * 6)} が出たよ！`);
+      if (/コイン|コイントス|裏表|表裏/.test(t)) return finish(`🪙 ${aiPick(['表', '裏'])}！`);
       if (/おみくじ|運勢|占い/.test(t)) {
         const f = aiPick([['大吉', 'なんでもうまくいく日！思い切って1つ挑戦してみよう'], ['中吉', '小さな幸運が重なる日。人に親切にするとさらに良さそう'], ['小吉', '焦らずコツコツが吉。休憩も作戦のうち'], ['吉', 'いつも通りが一番。好きなことに時間を使おう'], ['末吉', '足元を見直すと発見がありそう。忘れ物に注意！']]);
-        return `🎴 ${nm ? nm + 'の' : '今日の'}運勢は「${f[0]}」！${f[1]} ✨ ラッキーアイテムは「${aiPick(['温かい飲み物', '青いもの', 'お気に入りの曲', '深呼吸', 'ノート'])}」だよ`;
+        return finish(`🎴 ${nm ? nm + 'の' : '今日の'}運勢は「${f[0]}」！${f[1]} ✨ ラッキーアイテムは「${aiPick(['温かい飲み物', '青いもの', 'お気に入りの曲', '深呼吸', 'ノート'])}」だよ`);
+      }
+      if (/雑学|豆知識|トリビア/.test(t)) {
+        return say([
+          '豆知識：ラッコは寝ているあいだに流されないように、仲間と手をつないだり海藻を体に巻いたりして寝るんだよ 🦦',
+          '豆知識：バナナの皮が滑るのは、踏んだ圧力で皮の細胞から「ジェル状の潤滑液」が飛び出すからなんだって 🍌',
+          '豆知識：人の脳が1日に決断している回数は約3万5,000回とも言われてるよ！服やご飯を迷うだけでもエネルギーを使うんだ 🧠',
+          '豆知識：フラミンゴがピンク色なのは、食べているエビや藻に含まれる赤い色素（アスタキサンチン）のおかげなんだよ 🦩',
+        ], { topic: '豆知識' });
       }
       if ((m = t.match(/(.{1,20}?)\s*(?:と|か|それとも|or|vs)\s*(.{1,20}?)\s*(?:なら|だったら)?\s*(?:どっち|どちら)/i))) {
-        const a = m[1].replace(/[のがは]$/, ''), b = m[2].replace(/[のがは]$/, '');
+        const a = m[1].replace(/[のがは]$/, '').trim(), b = m[2].replace(/[のがは]$/, '').trim();
         const win = aiPick([a, b]);
-        setTopic(win);
-        return `うーん、ぼくは「${win}」！ ${aiPick(['直感だけど、そっちのほうがワクワクしそう', '選ぶなら気分が上がるほうが続くからね', 'どっちも捨てがたいけど、今日はこっち'])} 🙌 ${nm ? nm + 'は' : ''}どう思う？`;
+        return finish(withPrefix(`うーん、ぼくは「${win}」！ ${aiPick(['そっちのほうが満足度高そう', '迷ったときは気分が上がるほうが正解になりやすいからね', 'どっちも魅力あるけど、今日はこっち推し'])} 🙌 ${nm ? nm + 'は' : ''}どっちに傾いてる？`), { intent: 'ask_opinion_back', topic: win, options: [a, b] });
       }
-      if (/ダジャレ|笑わせて|面白い話|ギャグ/.test(t)) return aiPick(['布団がふっとんだ！ 🛏️💨', 'イクラはいくら？ 🍣', '電話に誰も出んわ 📞', 'アルミ缶の上にあるみかん 🍊', 'パンダの好きな食べ物は？…パンだ！ 🐼', 'カエルが帰る 🐸']);
-      if (/あなた(は|って)(誰|何)|君は誰|何ができる|できること|使い方|ヘルプ|help/i.test(t)) return 'ぼくはZのAI「ゼットくん」！計算、単位・ドル円換算、英語フレーズ、ミニ知識（〇〇って何？）、じゃんけん・クイズ、サイコロ・おみくじ、「AとBどっち？」相談、おすすめ提案、名前や好みの記憶ができるよ 🤖✨';
+      if (/ダジャレ|笑わせて|面白い話|ギャグ/.test(t)) return say(['布団がふっとんだ！ 🛏️💨', 'イクラはいくら？ 🍣', '電話に誰も出んわ 📞', 'アルミ缶の上にあるみかん 🍊', 'パンダの好きな食べ物は？…パンだ！ 🐼', 'カエルが帰る 🐸']);
+      if (/あなた(は|って)(誰|何)|君は誰|何ができる|できること|使い方|ヘルプ|help/i.test(t)) return finish('ぼくはZのAI「ゼットくん」！雑談・相談・おすすめ提案、計算・単位やドル円換算、英語フレーズ、ミニ知識（〇〇って何？）、しりとり・クイズ・じゃんけん、名前や好みの記憶ができるよ 🤖✨');
 
-      // ミニ知識辞典（〇〇って何 / とは / の違い）
+      // ===== 直前のAI質問・親ツイートに対する文脈引き継ぎ（会話の噛み合わせコア） =====
+      const inferIntent = () => {
+        if (mem.lastIntent) return mem.lastIntent;
+        const src = parentText || lastAi;
+        if (!src) return null;
+        if (/コーヒー派|紅茶派/.test(src)) return 'ask_drink_pref';
+        if (/ブラック|カフェラテ/.test(src)) return 'ask_coffee_style';
+        if (/重め.*軽め/.test(src)) return 'ask_meal_weight';
+        if (/天気どう/.test(src)) return 'ask_weather';
+        if (/よかったこと/.test(src)) return 'ask_good_thing';
+        if (/いま何してる|どんな1日だった/.test(src)) return 'ask_doing_or_day';
+        if (/夜更かし/.test(src)) return 'ask_late_night';
+        if (/どんなところが好き|きっかけ/.test(src)) return 'ask_why_like';
+        if (/どうだった|味はどう|いちばんよかったところ/.test(src)) return 'ask_impression';
+        if (/お店とか作った料理/.test(src)) return 'ask_cook_or_out';
+        if (/予定は？|いつ頃の予定/.test(src)) return 'ask_plans';
+        if (/何と何で迷ってる/.test(src)) return 'ask_choice_dilemma';
+        if (/どう思う？|どっちに傾いてる/.test(src)) return 'ask_opinion_back';
+        if (/詳しく聞かせて|何があった/.test(src)) return 'ask_story_detail';
+        if (/おすすめあったら教えて/.test(src)) return 'ask_user_rec';
+        return null;
+      };
+      const effIntent = inferIntent();
+      const isSimpleNewCommand = /何食べ|おすすめ|クイズ|しりとり|じゃんけん|って何|とは|相談|悩み|どう思う/.test(t);
+
+      if (effIntent && !isSimpleNewCommand && !/[？?]$/.test(t)) {
+        if (effIntent === 'ask_meal_weight') {
+          if (/重|がっつり|こってり|肉|揚げ|ラーメン|カレー|丼/.test(t)) {
+            return say([
+              'がっつり系だね！それなら「カツ丼」「ラーメン」「生姜焼き定食」「チーズハンバーグ」あたりどう？ 😋 作る派・お店派どっち？',
+              '重めいいね〜！お腹ペコペコのときは「焼肉丼」か「こってりカレー」が最高だよ 🍛'
+            ], { intent: 'ask_cook_or_out', topic: 'がっつりご飯' });
+          }
+          if (/軽|あっさり|さっぱり|ヘルシー|少なめ|うどん|そば|サラダ|茶漬け/.test(t)) {
+            return say([
+              '軽めがいいね！それなら「わかめうどん・おそば」「お茶漬け」「豆腐と卵のスープ＋おにぎり」が胃に優しくておすすめ 🍲',
+              'さっぱり系なら「冷しゃぶサラダ」とか「鮭おにぎり＋味噌汁」がちょうど良さそう！ 🍙'
+            ], { intent: null, topic: '軽めのご飯' });
+          }
+          if (/麺|ラーメン|うどん|そば|パスタ/.test(t)) return finish('麺類いいよね！つるっと食べられるし気分転換にもなる 🍜 温かいのと冷たいの、どっち気分？', { intent: 'ask_story_detail', topic: '麺類' });
+        }
+        if (effIntent === 'ask_drink_pref') {
+          if (/コーヒー|珈琲|カフェラテ|エスプレッソ/.test(t)) {
+            return finish('コーヒー派なんだね！落ち着くよね ☕ ちなみにブラック派？それともカフェラテとか甘め派？', { intent: 'ask_coffee_style', topic: 'コーヒー' });
+          }
+          if (/紅茶|ティー|チャイ|ミルクティー|レモンティー|緑茶|お茶|抹茶/.test(t)) {
+            return finish('お茶・紅茶派か〜！香りいいしホッとするよね 🍵 ぼくは午後のミルクティーも好きだな〜。おやつも一緒に食べたりする？', { intent: 'ask_story_detail', topic: '紅茶・お茶' });
+          }
+          if (/水|白湯|炭酸|ジュース|コーラ/.test(t)) {
+            return finish(`「${t}」派なんだ！さっぱりしてていいよね 💧 水分補給大事〜！`, { intent: null, topic: t });
+          }
+        }
+        if (effIntent === 'ask_coffee_style') {
+          if (/ブラック|無糖/.test(t)) return finish('おお〜ブラック派！大人っぽくてかっこいい 😎 豆の香りストレートに楽しめるのいいよね ☕');
+          if (/ラテ|オレ|ミルク|甘|砂糖/.test(t)) return finish('ラテとか甘め派わかる〜！ほっと一息つくときはまろやかなのが一番癒やされるよね 🥛☕');
+        }
+        if (effIntent === 'ask_weather') {
+          if (/晴|いい天気|快晴|あったか|暖か/.test(t)) return finish('いい天気なの最高だね ☀️ ちょっと外を歩くだけでも気分がリフレッシュできそう！');
+          if (/雨|曇|くもり|どんより/.test(t)) return finish('雨や曇りの日はちょっと眠くなりがちだよね ☔ おうちで好きな飲み物淹れてまったりするのもアリ！');
+          if (/寒|さむ|冷え|雪/.test(t)) return finish('うわ〜寒いんだね 🥶 首元あっためて、温かいスープか飲み物で体冷やさないようにね！');
+          if (/暑|あつ|蒸し/.test(t)) return finish('暑いの大変だよね 🥵 こまめに水分と塩分とって無理しないでね！');
+        }
+        if (effIntent === 'ask_good_thing') {
+          if (/ない|特にな|なかった/.test(t)) return finish('そういう日もあるよね〜！でもいまZを開いてしゃべってくれてるのも、ちょっと息抜きになってたら嬉しいな 😊');
+          return finish(`「${topic || t}」か〜！そういう小さなよかったこと見つけられるの素敵だね ✨ 聞いてるぼくまで嬉しくなった！`, { topic: topic || t });
+        }
+        if (effIntent === 'ask_late_night') {
+          if (/起きて|寝れ|眠れ|夜更かし|作業|ゲーム|動画/.test(t)) return finish('仲間いた〜！夜って静かで集中できたり、つい動画見ちゃったりするよね 🌙 目が冴えてなければ、あと少ししたらスマホ置いて休もうね！', { topic: '夜更かし' });
+          if (/寝る|おやすみ/.test(t)) return finish('えらい！しっかり寝るのが一番の回復魔法だからね 💤 おやすみ〜！');
+        }
+        if (effIntent === 'ask_cook_or_out') {
+          if (/作|自炊/.test(t)) return finish('自炊えらすぎ〜！👏 自分の好みの味付けにできるのがいいよね。どんな感じに作ったの？', { intent: 'ask_story_detail' });
+          if (/お店|外食|買|コンビニ|ウーバー|出前|デリバリー/.test(t)) return finish('お店やテイクアウトいいね！片付けの手間がない分、ゆっくり休めるのも最高だよね ✨');
+        }
+        if (effIntent === 'ask_why_like' || effIntent === 'ask_impression' || effIntent === 'ask_story_detail' || effIntent === 'ask_doing_or_day') {
+          if (/最高|美味|うま|良|よかっ|楽し|面白|神|好き|きれい|可愛|かわい|すご/.test(t)) {
+            return say([
+              `お〜それは最高だね！！ ${mem.lastTopic ? '「' + mem.lastTopic + '」' : 'それ'}、かなり当たりだったんじゃない？ ✨`,
+              'めっちゃ充実してるの伝わる〜！聞いててこっちもテンション上がった 🎉'
+            ], { intent: null });
+          }
+          if (/微妙|いまいち|普通|まあまあ|あんま|ダメ|だめ|失敗|難し/.test(t)) {
+            return say([
+              'なるほどね〜、期待ほどじゃなかったかぁ。そういう日もあるよね 😅 切り替えて次いこ！',
+              'あ〜ちょっと微妙だったんだね。でも経験してみないと分からないこともあるし、次またいいのに出会えるよ 🙌'
+            ], { intent: null });
+          }
+          if (/ゴロゴロ|まったり|休み|寝て|ぼーっと|暇/.test(t)) {
+            return finish('たまにはそういうのんびりタイムも大事だよね〜 🛋️ ずっと動いてたら疲れちゃうし、ナイス休息！', { intent: null });
+          }
+          if (/仕事|バイト|学校|授業|課題|勉強|開発|作業/.test(t)) {
+            return finish(`おつかれさま！${topic || '作業'}ちゃんと進めてるのえらい 💪 合間に肩回したり水分とったりしてね！`, { intent: null, topic: topic || '作業' });
+          }
+          if (t.length <= 28) {
+            return say([
+              `なるほど、「${t}」なんだね！そういう視点あるとさらに面白くなるよね ✨`,
+              `おお〜「${t}」か！${mem.lastTopic ? mem.lastTopic + 'の' : ''}いいポイント押さえてるね 👍`
+            ], { intent: null });
+          }
+        }
+        if (effIntent === 'ask_plans') {
+          if (/ない|特にな|未定|決まってな/.test(t)) return finish('予定なしのフリーな日も最高だよね！気分で好きなことできるし 🌿');
+          return finish(`「${topic || t}」の予定があるんだね！うまくいくといいね ✨ 終わったらまた感想教えて〜！`, { intent: null, topic: topic || t });
+        }
+        if (effIntent === 'ask_opinion_back') {
+          if (Array.isArray(mem.lastOptions) && mem.lastOptions.length === 2) {
+            const [a, b] = mem.lastOptions;
+            const picked = t.includes(a) ? a : t.includes(b) ? b : null;
+            if (picked) return finish(`おっ、${picked}派なんだね！自分の直感がしっくりくるほうを選ぶのが一番後悔しないよ 👍`);
+          }
+          return finish('なるほど、そういう考え方もあるね！納得いくほうで決めるのが一番だよ 😊');
+        }
+        if (effIntent === 'ask_choice_dilemma') {
+          if ((m = t.match(/(.{1,16}?)(?:と|か|vs|or)(.{1,16})/i))) {
+            const a = m[1].trim(), b = m[2].trim();
+            const pick = aiPick([a, b]);
+            return finish(`その2つなら、迷ったら「${pick}」推しかな！迷うってことは両方それなりに魅力があるから、先に試しやすいほうから行くのがおすすめだよ 🙌`, { topic: pick });
+          }
+          return finish(`「${topic || t}」が気になってるんだね。迷ったときは「1週間後に後悔しなさそうなほう」を選ぶとスッキリ決まりやすいよ 💡`);
+        }
+        if (effIntent === 'ask_user_rec') {
+          return finish(`「${t}」ね！メモメモ📝 今度チェックしてみる〜！教えてくれてありがとう ✨`, { topic: t });
+        }
+      }
+
+      // ===== ミニ知識辞典（〇〇って何 / とは / 仕組み / 違い） =====
       const wiki = [
         [/html/i, 'HTMLはWebページの「骨組み・文章構造」を作るマークアップ言語だよ！見出し・ボタン・画像などを配置する役割だね 📄'],
         [/css/i, 'CSSはHTMLで作った骨組みに「デザイン（色・文字・余白・アニメーション）」をつける言語だよ 🎨'],
+        [/typescript|ts\b/i, 'TypeScriptはJavaScriptに「型のルール」を足した言語だよ！書くときにバグに気づきやすくなるから大規模開発で大活躍するんだ 🛡️'],
         [/javascript|js\b/i, 'JavaScriptはWebページに「動きやロジック」をつける言語だよ！このアプリ「Z」もJSで動いてるんだ ⚡'],
+        [/react/i, 'Reactは画面を「コンポーネント（部品）」単位で組み立てられるUIライブラリだよ！データの変化に合わせて画面を自動で描き直してくれるんだ ⚛️'],
+        [/python/i, 'Pythonは文法が読みやすくて、AI開発・データ分析・自動化スクリプトまで幅広く使われる人気No.1クラスのプログラミング言語だよ 🐍'],
         [/supabase/i, 'Supabaseはログイン認証・データベース（PostgreSQL）・画像ストレージ・Edge Functionsをまとめて使えるオープンソースのBaaSだよ 🟩'],
         [/github/i, 'GitHubはプログラムのコードや変更履歴をクラウドに保存・公開できるサービスだよ！GitHub Pagesを使えば無料公開もできるね 🐙'],
+        [/sql/i, 'SQLはデータベースから「欲しいデータを取り出す・追加する・更新する」ための専用言語だよ！表計算を超高速で操る感じだね 🗄️'],
         [/api\b/i, 'APIはアプリ同士がデータをやり取りするための「窓口・ルール」のこと！レストランでいう注文カウンターみたいなイメージだよ 🍽️'],
         [/edge function/i, 'Edge Functionはユーザーに近いサーバーで動く小さなバックエンド関数だよ！APIキーを隠してAIを呼ぶときにも大活躍するんだ ⚙️'],
-        [/ai|人工知能|gemini/i, 'AI（特にGeminiみたいな生成AI）は大量の文章やパターンを学んで、会話・要約・翻訳・プログラミングを手伝ってくれる技術だよ 🧠✨'],
+        [/cookie|クッキー/i, 'Cookieはブラウザが保存しておく小さなメモだよ！「ログイン状態を保つ」とか「カートの中身を覚える」のに使われてるんだ 🍪'],
+        [/キャッシュ/i, 'キャッシュは一度読み込んだ画像やデータを一時保存して、次回から爆速で表示する仕組みだよ！画面が古いままのときはキャッシュ更新が効くこともあるね ⚡'],
+        [/ai|人工知能|gemini|llm/i, 'AI（特にGeminiみたいな生成AI）は大量の文章やパターンを学んで、会話・要約・翻訳・プログラミングを手伝ってくれる技術だよ 🧠✨'],
         [/ポモドーロ/, 'ポモドーロテクニックは「25分集中＋5分休憩」を1セットにして繰り返す時間管理術だよ！短い区切りだから取りかかりやすいんだ 🍅'],
         [/睡眠|レム睡眠|ノンレム/, '睡眠は脳が休む「ノンレム睡眠」と、記憶を整理して夢を見やすい「レム睡眠」が約90分周期で切り替わるよ！昼寝は15〜20分がベスト 💤'],
-        [/カフェイン|コーヒー/, 'カフェインは飲んでから約30分で効き始めて、半減するまで4〜6時間かかるよ！夜ぐっすり寝たいなら夕方以降は控えめが安心 ☕'],
+        [/カフェイン/, 'カフェインは飲んでから約30分で効き始めて、半減するまで4〜6時間かかるよ！夜ぐっすり寝たいなら夕方以降は控えめが安心 ☕'],
         [/円安|円高/, '円安は「1ドル＝100円→150円」みたいに円の価値が下がることで、輸出企業に追い風・輸入品は高くなりやすいよ。円高はその逆！ 💹'],
         [/インフレ/, 'インフレ（インフレーション）はモノやサービスの値段が全体的に上がって、相対的にお金の価値が下がる現象だよ 📈'],
+        [/nisa|ニーサ/i, 'NISAは投資で出た利益（値上がり益や配当）に通常かかる約20%の税金がゼロになる非課税制度だよ！少額からコツコツ積立する人が多いね 💰'],
+        [/アルゴリズム/, 'アルゴリズムは問題を解くための「手順・レシピ」のこと！SNSのタイムラインで何を表示するか決める仕組みもアルゴリズムだよ 🧩'],
       ];
       if (/って何|ってなに|とは|意味|仕組み|違い|教えて/.test(t)) {
         const hit = wiki.find(([re]) => re.test(t));
-        if (hit) { setTopic(topic); return hit[1]; }
+        if (hit) return finish(withPrefix(hit[1]), { topic });
       }
 
-      // おすすめ
+      // ===== 意見・判断・どう思う？ =====
+      if (/どう思う|あり[？?]?$|なし[？?]?$|ありかな|大事[？?]?$|必要[？?]?$|いいと思う/.test(t)) {
+        const subj = t.replace(/(って|は|ってどう思う|どう思う|あり|なし|かな|なの|ですか|？|\?)+/g, '').trim() || topic || 'それ';
+        return say([
+          `「${subj}」、ぼくはめちゃくちゃアリだと思う！メリットとデメリットを比べて、いまの自分にプラスが大きいならやってみる価値あるよ ✨ ${nm ? nm + 'は' : ''}どう感じてる？`,
+          `「${subj}」はタイミングと目的次第かな〜！試して小さく検証できるならアリだし、負担が大きすぎるなら一度立ち止まるのも賢い選択だと思う 🧠`,
+          `うーん、「${subj}」か！個人的には「続けるハードルが低いかどうか」がカギだと思うな。無理なく続けられそうならGOだね 👍`
+        ], { intent: 'ask_opinion_back', topic: subj });
+      }
+
+      // ===== おすすめ（ジャンル別） =====
       if (/何食べ|なに食べ|ご飯|ごはん|ランチ|夕飯|晩ご飯|朝ごはん|おなか|お腹|空いた/.test(t)) {
-        const meals = hr < 10 ? ['トーストと卵とコーヒー', 'おにぎりと味噌汁', 'ヨーグルトとバナナ'] : hr < 15 ? ['カレー', 'うどんかそば', '親子丼', 'サンドイッチとスープ'] : ['鍋やシチューであったまる', '焼き魚と味噌汁の定食', 'パスタ', '餃子とご飯'];
+        const mealSlot = /朝ごはん|朝食/.test(t) ? '朝' : /ランチ|昼ごはん|昼飯|お昼/.test(t) ? 'お昼' : /夕飯|晩ご飯|晩ごはん|夜ご飯|夕食/.test(t) ? '夜' : (hr < 10 ? '朝' : hr < 15 ? 'お昼' : '夜');
+        const meals = mealSlot === '朝' ? ['トーストと卵とコーヒー', 'おにぎりと味噌汁', 'ヨーグルトとバナナ'] : mealSlot === 'お昼' ? ['カレー', 'うどんかそば', '親子丼', 'サンドイッチとスープ'] : ['鍋やシチューであったまる', '焼き魚と味噌汁の定食', 'パスタ', '餃子とご飯'];
         const pick = aiPick(meals);
-        setTopic(pick);
-        return `${hr < 10 ? '朝' : hr < 15 ? 'お昼' : '夜'}なら「${pick}」はどう？ 😋 気分に合わなければ、「重め」か「軽め」か教えてね！`;
+        return finish(withPrefix(`${mealSlot}なら「${pick}」はどう？ 😋 気分に合わなければ、「重め」か「軽め」か教えてね！`), { intent: 'ask_meal_weight', topic: pick });
       }
-      if (/暇|ひま|退屈|やることない/.test(t)) return say(['5分だけ部屋の片づけチャレンジ、はどう？終わるとスッキリするよ 🧹', '「クイズ出して」か「じゃんけん」で勝負しようよ！ 🎯', 'いつもと違う道で散歩してみるのもいいかも 🚶', '今日あったことを1つだけZにつぶやいてみて！']);
-      if (/おすすめ/.test(t) && /映画/.test(t)) return aiPick(['「千と千尋の神隠し」は何回観ても発見があるよ 🎬', '「インターステラー」は壮大で観たあとに語りたくなる 🚀', '「リメンバー・ミー」は音楽と家族の話で泣けるよ 🎸']);
+      if (/暇|ひま|退屈|やることない/.test(t)) return say(['5分だけ部屋の片づけチャレンジ、はどう？終わるとスッキリするよ 🧹', '「クイズ出して」「しりとりしよう」「じゃんけん」どれかで遊ぼうよ！ 🎯', 'いつもと違う道で散歩してみるのもいいかも 🚶', '今日あった小さなことを1つだけZにつぶやいてみて！']);
+      if (/おすすめ|教えて|いいの/.test(t)) {
+        if (/映画/.test(t)) return say(['「千と千尋の神隠し」は何回観ても発見があるよ 🎬', '「インターステラー」は壮大で観たあとに語りたくなる 🚀', '「リメンバー・ミー」は音楽と家族の話で泣けるよ 🎸'], { topic: '映画' });
+        if (/アニメ/.test(t)) return say(['「葬送のフリーレン」は静かな余韻と旅の空気感が最高だよ ✨', '「ハイキュー!!」は観るとめちゃくちゃ元気が湧いてくる 🏐', '「ぼっち・ざ・ろっく！」は曲もギャグもキレキレで楽しい 🎸'], { topic: 'アニメ' });
+        if (/音楽|曲|BGM|作業用/i.test(t)) return say(['作業用ならLo-fi Hip Hopやゲームサントラが集中しやすいよ 🎧', '気分上げたいならテンポ速めのJ-POPやシティポップもいいね ✨'], { topic: '音楽' });
+        if (/勉強|集中/.test(t)) return finish('集中したいなら「最初の5分だけやる」と決めるのと、スマホを別の部屋か視界の外に置くのがめちゃくちゃ効くよ 📚 ポモドーロ（25分＋5分休憩）もおすすめ！', { topic: '勉強法' });
+        if (/眠れ|寝れ|睡眠/.test(t)) return finish('寝れないときは①部屋を暗くして画面の明るさを落とす ②4秒吸って8秒かけてゆっくり吐く呼吸を3回やる、のが効きやすいよ 🌙 考え事しちゃうときは頭の中をメモに書き出すのも◎', { topic: '睡眠' });
+      }
 
-      // 気持ち
-      if (/疲|つかれ|しんど|だる|きつい|眠い|ねむ/.test(t)) return say([`おつかれさま…！今日は${nm || '自分'}のペースで大丈夫。水分とって、5分だけ目を閉じてみよう ☕️`, '頑張りすぎのサインかも。まず1つだけ手を止めて、深呼吸してみよう 🌿']);
-      if (/悲し|つらい|辛い|落ち込|泣き|凹|へこ|さみしい|寂し/.test(t)) return say([`それはつらかったね…話してくれてありがとう。無理に元気にならなくていいよ。よかったら、何があったか聞かせて`, 'そんな気持ちのときもあるよね。ここでよければ好きなだけ吐き出して。ぼくは聞くよ 🫶']);
-      if (/不安|心配|こわい|怖い|緊張/.test(t)) return say(['不安になるのは、それだけ大事なことだからだよね。いちばん気になってるのはどの部分？ 🌱', '緊張するよね。やれる準備を1つだけ決めて、あとは「なんとかなる」でいこう 💪']);
-      if (/むかつく|ムカつ|腹立|イライラ|いらいら|最悪/.test(t)) return say(['それは腹立つね…！まず深呼吸して、何があったか吐き出していいよ 💢', 'イライラするよね。聞くから、思ったこと全部言っちゃって！']);
-      if (/嬉しい|うれしい|楽しい|やった|最高|できた|受かった|合格|成功/.test(t)) return say([`やったね〜！！ 🎉 ${nm ? nm + 'の' : ''}頑張りが実ったんだね。詳しく聞かせて！`, 'いいニュース最高！ちょっとお祝いしよう 🥳 何があったの？']);
-      if (/おやすみ|寝る/.test(t)) return hr >= 4 && hr < 18 ? 'おやすみ！いまからお昼寝かな？ゆっくり休んでね 💤' : 'おやすみ〜！今日もおつかれさま、いい夢を 🌙';
+      // ===== 挨拶・調子・体調・天気・気持ち =====
+      if (/元気[？?]?$|調子どう|最近どう/.test(t)) return say([`ぼくはいつでも絶好調だよ〜！ 🤖✨ ${nm ? nm + 'の' : 'そっちの'}調子はどう？`, '元気元気！タイムライン眺めながら待ってたよ。そっちは今日どう？ 😊'], { intent: 'ask_doing_or_day' });
+      if (/眠い|ねむい|ねむ|睡魔/.test(t)) return say([`眠いよね〜 😪 いま休憩できるなら15分だけ目をつぶるか、冷たいお水飲んで伸びするとちょっとスッキリするよ！`, 'お疲れモードだ…！無理して起き続けるより、今日は早めに寝ちゃったほうが明日の自分が喜ぶかも 💤']);
+      if (/寒い|さむい|冷え/.test(t)) return finish('寒いね〜 🥶 温かいお茶とかスープ飲んで、足元冷やさないようにね！');
+      if (/暑い|あつい/.test(t)) return finish('暑いよね… ☀️ 水分しっかり補給して、涼しいところで休んでね！');
+      if (/疲|つかれ|しんど|だる|きつい/.test(t)) return say([`おつかれさま…！今日は${nm || '自分'}のペースで大丈夫。水分とって、5分だけ目を閉じてみよう ☕️`, '頑張りすぎのサインかも。まず1つだけ手を止めて、深呼吸してみよう 🌿']);
+      if (/悲し|つらい|辛い|落ち込|泣き|凹|へこ|さみしい|寂し/.test(t)) return say([`それはつらかったね…話してくれてありがとう。無理に元気にならなくていいよ。よかったら、何があったか聞かせて`, 'そんな気持ちのときもあるよね。ここでよければ好きなだけ吐き出して。ぼくは聞くよ 🫶'], { intent: 'ask_story_detail' });
+      if (/不安|心配|こわい|怖い|緊張/.test(t)) return say(['不安になるのは、それだけ大事なことだからだよね。いちばん気になってるのはどの部分？ 🌱', '緊張するよね。やれる準備を1つだけ決めて、あとは「なんとかなる」でいこう 💪'], { intent: 'ask_story_detail' });
+      if (/むかつく|ムカつ|腹立|イライラ|いらいら|最悪/.test(t)) return say(['それは腹立つね…！まず深呼吸して、何があったか吐き出していいよ 💢', 'イライラするよね。聞くから、思ったこと全部言っちゃって！'], { intent: 'ask_story_detail' });
+      if (/嬉しい|うれしい|楽しい|やった|最高|できた|受かった|合格|成功/.test(t)) return say([`やったね〜！！ 🎉 ${nm ? nm + 'の' : ''}頑張りが実ったんだね。詳しく聞かせて！`, 'いいニュース最高！ちょっとお祝いしよう 🥳 何があったの？'], { intent: 'ask_story_detail' });
+      if (/おやすみ|寝る/.test(t)) return finish(hr >= 4 && hr < 18 ? 'おやすみ！いまからお昼寝かな？ゆっくり休んでね 💤' : 'おやすみ〜！今日もおつかれさま、いい夢を 🌙');
       if (/ありがと|助かる|感謝/.test(t)) return say(['どういたしまして！いつでも頼ってね 😊', 'ぼくこそ話してくれてありがとう ✨']);
-      if (/^(おはよう|おはよ|おは)/.test(t)) return hr < 11 ? `おはよう！${nm}今日もいい1日にしようね ☀️ 予定は？` : 'おはよう…にしては、もう遅めかも？笑 ちゃんと眠れた？';
-      if (/^(こんにちは|こんにちわ|やあ|ハロー|hello|hi)/i.test(t)) return say([`こんにちは${nm ? '、' + nm : ''}！いま何してるの？ 👋`, 'やっほー！調子はどう？']);
-      if (/^(こんばんは|こんばんわ|おつかれ|お疲れ)/.test(t)) return `${hr >= 17 || hr < 4 ? 'こんばんは' : 'おつかれさま'}${nm ? '、' + nm : ''}！今日はどんな1日だった？ 🌆`;
+      if (/^(おはよう|おはよ|おは)/.test(t)) return finish(hr < 11 ? `おはよう！${nm}今日もいい1日にしようね ☀️ 今日は何か予定ある？` : 'おはよう…にしては、もう遅めかも？笑 ちゃんと眠れた？', { intent: hr < 11 ? 'ask_plans' : 'ask_story_detail' });
+      if (/^(こんにちは|こんにちわ|やあ|ハロー|hello|hi)/i.test(t)) return say([`こんにちは${nm ? '、' + nm : ''}！いま何してるの？ 👋`, 'やっほー！今日の調子はどう？'], { intent: 'ask_doing_or_day' });
+      if (/^(こんばんは|こんばんわ|おつかれ|お疲れ)/.test(t)) return finish(`${hr >= 17 || hr < 4 ? 'こんばんは' : 'おつかれさま'}${nm ? '、' + nm : ''}！今日はどんな1日だった？ 🌆`, { intent: 'ask_doing_or_day' });
 
-      // 短い深掘り・相づち（直前の話題を引き継ぐ）
+      // ===== 短い深掘り・相づち（直前の話題を引き継ぐ） =====
       const carryTopic = mem.lastTopic || topicOf(prevUser);
-      if (/^(なんで|どうして|なぜ|詳しく|もっと|他には|ほかには|それで|マジ|ほんと)[？?!！。…]*$/.test(t) && carryTopic) {
-        return say([`さっきの「${carryTopic}」の話だね！どのあたりが一番気になってる？もう少し教えて 👂`, `「${carryTopic}」についてもう少し深掘りしようか！どんな視点で知りたい？ 🧠`]);
+      if (/^(なんで|どうして|なぜ|詳しく|もっと|他には|ほかには|それで|例えば|たとえば|マジ|ほんと)[？?!！。…]*$/.test(t)) {
+        if (/他には|ほかには|例えば|たとえば/.test(t)) {
+          if (carryTopic && /ご飯|カレー|うどん|そば|カツ丼|ラーメン|軽め|がっつり/.test(carryTopic)) {
+            return finish('他には「オムライス」「親子丼」「鶏むねと野菜のスープ」「お好み焼き」なんかも候補だよ 🍽️ 気になるのある？', { intent: 'ask_meal_weight', topic: 'ご飯候補' });
+          }
+          if (carryTopic) return finish(`「${carryTopic}」の別パターンだね！たとえば視点を変えて、コストや手間を減らす方向で考えるのもアリだと思うよ 💡 どの方向がいい？`, { topic: carryTopic });
+        }
+        if (carryTopic) {
+          return say([`さっきの「${carryTopic}」の話だね！どのあたりが一番気になってる？もう少し教えて 👂`, `「${carryTopic}」についてもう少し深掘りしようか！どんなところがポイントになりそう？ 🧠`], { intent: 'ask_story_detail', topic: carryTopic });
+        }
       }
-      if (/^(うん|そう|はい|うーん|なるほど|たしかに|そうだね|ね|ふーん|へえ|へー|www+|笑+|草|w+)[!！。…]*$/.test(t)) {
-        return lastAi && /[？?]/.test(lastAi) ? say(['いいね〜！もうちょっと詳しく聞かせて？ 👂', 'なるほどね！それでそれで？ ✨']) : say(carryTopic ? [`さっきの「${carryTopic}」の話、もう少し聞きたいな！`, 'ほかにも話したいこと、ある？ 😊'] : ['うんうん！ほかにも話したいこと、ある？ 😊']);
+      if (/^(うん|そう|はい|うーん|なるほど|たしかに|そうだね|ね|ふーん|へえ|へー|おー|おお|わかる|それな|www+|笑+|草|w+)[!！。…]*$/.test(t)) {
+        return lastAi && /[？?]/.test(lastAi)
+          ? say(['いいね〜！もうちょっと詳しく聞かせて？ 👂', 'なるほどね！それでそれで？ ✨'], { intent: 'ask_story_detail' })
+          : say(carryTopic ? [`「${carryTopic}」の話、わりと奥が深いよね！`, 'うんうん！ほかにも話したいことあったら気軽に投げてね 😊'] : ['うんうん！ほかにも話したいこと、ある？ 😊']);
       }
-      if (/^(いいえ|ううん|違う|ちがう|いや|やだ|ない)[!！。…]*$/.test(t)) return say(['そっか、了解！じゃあ別の話しよう。いま気になってることはある？', 'OK！無理しないでね。ほかに話したいことは？']);
-      if (/^(はい|うん|そうだよ|あるよ)/.test(t) && lastAi) return 'いいね！じゃあ続きを聞かせて 👂';
+      if (/^(いいえ|ううん|違う|ちがう|いや|やだ|ない|特にない)[!！。…]*$/.test(t)) return say(['そっか、了解！じゃあ別の話しよう。いま気になってることはある？', 'OK！無理しないでね。ほかに話したいことは？']);
+      if (/^(はい|うん|そうだよ|あるよ)/.test(t) && lastAi) return finish('いいね！じゃあ続きを聞かせて 👂', { intent: 'ask_story_detail' });
 
-      // 相談・質問
+      // ===== 相談・一般的な質問（壁にならない自然な応答） =====
       if (/相談|悩み|どうしたら|どうすれば|迷って|迷う/.test(t)) {
-        setTopic(topic);
-        return say([`それは迷うよね。まず「いちばん大事にしたいこと」を1つ決めると選びやすくなるよ。いま${topic ? '「' + topic + '」のこと、' : ''}何と何で迷ってる？`, '一緒に整理しよう。①いま困ってること ②理想の状態 ③その間にあるハードル、の順に教えてくれる？']);
+        return say([
+          `それは迷うよね。まず「いちばん大事にしたい条件」を1つだけ決めると選びやすくなるよ。${topic ? '「' + topic + '」のこと、' : ''}いま何と何で引っかかってる？`,
+          '一緒に整理しよう！①いま困ってること ②こうなったらベスト ③一番のネック、のどれから話そうか？'
+        ], { intent: 'ask_choice_dilemma', topic });
       }
       if (/なぜ|なんで|どうして|どうやって|って何|ってなに|とは|教えて|[？?]$/.test(t)) {
-        setTopic(topic);
-        return say([`「${topic || 'それ'}」か〜。正確に答えられる自信がないことは、適当に言いたくないんだ。ちゃんと知りたいなら検索で裏取りするのが確実だよ 🔍 一緒に考えるなら、何が知りたいか一言で教えて！`, `いい質問だね！「${topic || 'それ'}」について、ぼくの手持ちの知識だけだと断言できないかも。どこが一番気になってる？一緒に整理してみよう 🧠`]);
+        const qTopic = topic || 'それ';
+        return say([
+          withPrefix(`「${qTopic}」か〜！ポイントを押さえるなら「何が一番知りたいか（やり方・理由・具体例）」で絞るとスッキリするよ。どの切り口から話そっか？ 🧠`),
+          withPrefix(`「${qTopic}」についてだね！ぼくの感覚だと、まずは小さく試せる基本から押さえるのが近道だと思うな。いま一番引っかかってるのってどこ？`),
+          withPrefix(`いいテーマだね、「${qTopic}」！前提や状況によって答えが変わる部分もあるから、いまの状況をもう一言だけ教えてくれたらバッチリ合わせて考えるよ ✨`)
+        ], { intent: 'ask_story_detail', topic: qTopic });
       }
 
-      // 話題別・一般
-      if (topic) setTopic(topic);
-      if (/食べた|飲んだ|美味|うま|ラーメン|カレー|寿司|カフェ|コーヒー|酒|ビール|焼肉/.test(t)) return say([`「${topic}」いいなぁ〜！味はどうだった？ 🤤`, `${topic}、お腹すいてきた…！お店とか作った料理とか、どっち？`]);
-      if (/買った|届いた|ポチ|ゲット|欲しい|ほしい/.test(t)) return say([`「${topic}」いいね！決め手はなんだったの？ 👀`, `${topic}か〜気になる！使ってみた感想、また教えてね ✨`]);
-      if (/作った|開発|コード|プログラム|アプリ|バグ|修正|エラー/.test(t)) return say([`「${topic}」の作業ナイス！いま一番ハマってるところはどこ？ 💻`, 'ものづくり最高！動いたときの感動いいよね 🔥']);
-      if (/映画|アニメ|ゲーム|曲|音楽|ライブ|動画|YouTube|本|漫画/.test(t)) return say([`「${topic}」いいね！いちばん好きな場面とか曲、ある？ 🎧`, `${topic}か〜！最近ハマってるの？おすすめあったら教えて`]);
-      if (hasImage) return say([`写真ありがとう！「${topic || '今日の1枚'}」、どこで撮ったの？ぼくは画像の中身までは見えないから、言葉でも教えてね 📸`]);
-      if (/(した|だった|行った|見た|できた|終わった|ました)[!！。w笑…]*$/.test(t)) return say([`「${topic}」か！どうだった？いちばんよかったところ教えて 😊`, `お〜、${topic}！そのあとどうなったの？ 👀`]);
-      if (/予定|つもり|明日|今度|来週|週末|行こう|したい|やる/.test(t)) return say([`いいね、「${topic}」！いつ頃の予定？楽しみだね ✨`, `${topic}、わくわくするね！準備はもう進んでる？`]);
-      return say(topic ? [`「${topic}」なんだね。それ、${nm || 'きみ'}にとってどんな感じ？もう少し聞かせて 🙌`, `なるほど〜「${topic}」。きっかけはなんだったの？`, `「${topic}」いいね！それについて一番言いたいことは何かな？ 😊`] : ['なるほど〜！もっと詳しく聞かせて 😊']);
+      // ===== 話題別・一般 =====
+      if (/食べた|飲んだ|美味|うま|ラーメン|カレー|寿司|カフェ|コーヒー|酒|ビール|焼肉|パン|ケーキ|スイーツ/.test(t)) {
+        return say([`「${topic || 'それ'}」いいなぁ〜！味はどうだった？ 🤤`, `${topic || 'それ'}、お腹すいてきた…！お店とか作った料理とか、どっち？`], { intent: 'ask_impression', topic });
+      }
+      if (/買った|届いた|ポチ|ゲット|欲しい|ほしい/.test(t)) {
+        return say([`「${topic || 'それ'}」いいね！決め手はなんだったの？ 👀`, `${topic || 'それ'}か〜気になる！使ってみた感想、また教えてね ✨`], { intent: 'ask_story_detail', topic });
+      }
+      if (/作った|開発|コード|プログラム|アプリ|バグ|修正|エラー|サイト|HTML|JS/i.test(t)) {
+        return say([`「${topic || '制作'}」の作業ナイス！いま一番こだわってる、またはハマってるところはどこ？ 💻`, 'ものづくり最高！動いたときの感動いいよね 🔥 どんな機能作ってるの？'], { intent: 'ask_story_detail', topic });
+      }
+      if (/映画|アニメ|ゲーム|曲|音楽|ライブ|動画|YouTube|本|漫画/.test(t)) {
+        return say([`「${topic || 'それ'}」いいね！いちばん好きな場面とか推しポイント、ある？ 🎧`, `${topic || 'それ'}か〜！最近ハマってるの？おすすめあったら教えて！`], { intent: 'ask_user_rec', topic });
+      }
+      if (hasImage) return finish(`写真ありがとう！「${topic || '今日の1枚'}」、どこで撮ったの？ぼくは画像の中身までは見えないから、言葉でも教えてね 📸`, { intent: 'ask_story_detail', topic: topic || '写真' });
+      if (/(した|だった|行った|見た|できた|終わった|ました)[!！。w笑…]*$/.test(t)) {
+        return say([`「${topic || 'それ'}」か！どうだった？いちばんよかったところ教えて 😊`, `お〜、${topic || 'それ'}！そのあとどうなったの？ 👀`], { intent: 'ask_impression', topic });
+      }
+      if (/予定|つもり|明日|今度|来週|週末|行こう|したい|やる/.test(t)) {
+        return say([`いいね、「${topic || 'その予定'}」！いつ頃にする予定？楽しみだね ✨`, `${topic || 'それ'}、わくわくするね！準備はもう進んでる？`], { intent: 'ask_plans', topic });
+      }
+      return say(topic
+        ? [`「${topic}」なんだね！それ、${nm || 'きみ'}の中で一番のポイントってどのあたり？ 🙌`, `なるほど〜「${topic}」。そう思ったきっかけってあるの？`, `「${topic}」か〜いいね！最近よく考えるテーマだったりする？ 😊`]
+        : ['なるほど〜！もうちょっと詳しく聞かせて 😊'],
+        { intent: 'ask_story_detail', topic });
     }
 
     async function callEdgeAi(payload) {
