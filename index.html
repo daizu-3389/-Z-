@@ -649,6 +649,16 @@ exception when duplicate_object then null; end $$;`;
       authMsg: '',
       aiTyping: false,
       edgeAiStatus: 'unknown', // 'unknown' | 'ready' | 'unavailable'
+      newsTab: 'yahoo_news', // 'yahoo_news' | 'yahoo_trends'
+      newsCategory: 'top-picks',
+      newsCache: {},
+      newsLoading: false,
+      newsError: '',
+      yahooTrends: [],
+      trendsSource: '',
+      trendsLoading: false,
+      trendsError: '',
+      trendsFetchedAt: 0,
     };
 
     // =========================================================
@@ -2162,6 +2172,318 @@ exception when duplicate_object then null; end $$;`;
     // =========================================================
     // 5. Renderers
     // =========================================================
+    // =========================================================
+    // 4.5 Yahoo!ニュース & Yahoo!検索上位（最近の話題）
+    // =========================================================
+    const YAHOO_CACHE_KEY = 'z_yahoo_feed_cache_v1';
+    const YAHOO_CATS = [
+      { id: 'top-picks', label: '主要' },
+      { id: 'domestic', label: '国内' },
+      { id: 'world', label: '国際' },
+      { id: 'business', label: '経済' },
+      { id: 'entertainment', label: 'エンタメ' },
+      { id: 'sports', label: 'スポーツ' },
+      { id: 'it', label: 'IT' },
+      { id: 'science', label: '科学' },
+    ];
+
+    function loadYahooCache() {
+      try { return JSON.parse(localStorage.getItem(YAHOO_CACHE_KEY) || '{}'); } catch (e) { return {}; }
+    }
+    function saveYahooCache(patch) {
+      try {
+        const cur = loadYahooCache();
+        localStorage.setItem(YAHOO_CACHE_KEY, JSON.stringify({ ...cur, ...patch }));
+      } catch (e) {}
+    }
+    async function fetchTextTimeout(url, ms = 7500) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.text();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    function parseRssXmlItems(xmlText) {
+      const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+      const items = [...doc.querySelectorAll('item')];
+      return items.map(it => {
+        const title = (it.querySelector('title')?.textContent || '').trim();
+        const link = (it.querySelector('link')?.textContent || '').trim();
+        const pubDate = (it.querySelector('pubDate')?.textContent || '').trim();
+        const rawDesc = (it.querySelector('description')?.textContent || '').trim();
+        const tmp = document.createElement('div');
+        tmp.innerHTML = rawDesc;
+        const desc = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+        const enc = it.querySelector('enclosure')?.getAttribute('url') || '';
+        return { title, link, pubDate, desc, image: enc };
+      }).filter(x => x.title && x.link);
+    }
+
+    async function fetchYahooNews(cat = ui.newsCategory, force = false) {
+      const cached = ui.newsCache[cat] || loadYahooCache()['news_' + cat];
+      if (!force && cached && cached.items?.length && (Date.now() - cached.fetchedAt < 5 * 60 * 1000)) {
+        ui.newsCache[cat] = cached;
+        return;
+      }
+      ui.newsLoading = true;
+      ui.newsError = '';
+      if (ui.activeTab === 'news' || (ui.activeTab === 'explore' && ui.exploreFilter === 'news')) renderMainView();
+
+      const rssUrl = `https://news.yahoo.co.jp/rss/topics/${cat}.xml`;
+      let items = [];
+      // 1. rss2json
+      try {
+        const txt = await fetchTextTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
+        const j = JSON.parse(txt);
+        if (j?.status === 'ok' && Array.isArray(j.items) && j.items.length) {
+          items = j.items.map(it => {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = it.description || '';
+            return {
+              title: (it.title || '').trim(),
+              link: (it.link || '').trim(),
+              pubDate: (it.pubDate || '').trim(),
+              desc: (tmp.textContent || '').replace(/\s+/g, ' ').trim(),
+              image: it.thumbnail || it.enclosure?.link || '',
+            };
+          }).filter(x => x.title && x.link);
+        }
+      } catch (e) {}
+
+      // 2. CORS proxies + XML parse
+      if (!items.length) {
+        const proxies = [
+          u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+          u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+        ];
+        for (const makeUrl of proxies) {
+          try {
+            const xml = await fetchTextTimeout(makeUrl(rssUrl));
+            const parsed = parseRssXmlItems(xml);
+            if (parsed.length) { items = parsed; break; }
+          } catch (e) {}
+        }
+      }
+
+      ui.newsLoading = false;
+      if (items.length) {
+        const entry = { items: items.slice(0, 25), fetchedAt: Date.now() };
+        ui.newsCache[cat] = entry;
+        saveYahooCache({ ['news_' + cat]: entry });
+        ui.newsError = '';
+      } else {
+        if (cached?.items?.length) ui.newsCache[cat] = cached;
+        else ui.newsError = 'ニュースを取得できませんでした。ネットワークまたはブラウザの制限を確認して再試行してください。';
+      }
+      render();
+    }
+
+    function extractYahooRealtimeTrends(htmlText) {
+      const found = [];
+      const seen = new Set();
+      const pushWord = (w) => {
+        const clean = String(w || '').replace(/\s+/g, ' ').trim();
+        if (!clean || clean.length < 2 || clean.length > 40 || seen.has(clean)) return;
+        if (/^(Yahoo!|検索|リアルタイム|ログイン|ヘルプ|もっと見る|設定|一覧)$/.test(clean)) return;
+        seen.add(clean);
+        found.push({
+          rank: found.length + 1,
+          word: clean,
+          url: `https://search.yahoo.co.jp/realtime/search?p=${encodeURIComponent(clean)}`,
+        });
+      };
+
+      try {
+        const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+        const nextEl = doc.getElementById('__NEXT_DATA__');
+        if (nextEl && nextEl.textContent) {
+          const data = JSON.parse(nextEl.textContent);
+          const walk = (node) => {
+            if (!node || typeof node !== 'object' || found.length >= 20) return;
+            if (Array.isArray(node)) {
+              for (const el of node) {
+                if (el && typeof el === 'object' && (el.query || el.keyword || el.word) && (el.rank !== undefined || el.score !== undefined || el.child !== undefined || Object.keys(el).length <= 8)) {
+                  pushWord(el.word || el.query || el.keyword);
+                }
+                walk(el);
+              }
+            } else {
+              for (const k of Object.keys(node)) {
+                if (/trend|ranking|hot|buzz/i.test(k) && Array.isArray(node[k])) {
+                  for (const item of node[k]) {
+                    if (typeof item === 'string') pushWord(item);
+                    else if (item && typeof item === 'object') pushWord(item.word || item.query || item.keyword || item.title || item.name);
+                  }
+                }
+                walk(node[k]);
+              }
+            }
+          };
+          walk(data);
+        }
+        if (found.length < 5) {
+          doc.querySelectorAll('a[href*="/realtime/search?p="]').forEach(a => {
+            if (found.length >= 20) return;
+            const href = a.getAttribute('href') || '';
+            const m = href.match(/[?&]p=([^&]+)/);
+            const w = m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : a.textContent;
+            pushWord(w);
+          });
+        }
+      } catch (e) {}
+      return found.slice(0, 20);
+    }
+
+    async function fetchYahooTrends(force = false) {
+      const cached = loadYahooCache().trends;
+      if (!force && ui.yahooTrends.length && (Date.now() - ui.trendsFetchedAt < 5 * 60 * 1000)) return;
+      if (!force && cached && cached.items?.length && (Date.now() - cached.fetchedAt < 5 * 60 * 1000)) {
+        ui.yahooTrends = cached.items;
+        ui.trendsSource = cached.source || 'Yahoo!検索上位';
+        ui.trendsFetchedAt = cached.fetchedAt;
+        return;
+      }
+      ui.trendsLoading = true;
+      ui.trendsError = '';
+
+      let items = [];
+      let sourceLabel = 'Yahoo!リアルタイム検索';
+      const targetUrl = 'https://search.yahoo.co.jp/realtime';
+      const proxies = [
+        u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+        u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+      ];
+      for (const makeUrl of proxies) {
+        try {
+          const html = await fetchTextTimeout(makeUrl(targetUrl));
+          const parsed = extractYahooRealtimeTrends(html);
+          if (parsed.length >= 3) { items = parsed; break; }
+        } catch (e) {}
+      }
+
+      // フォールバック：Google急上昇トレンド(日本) / Yahoo!ニューストピックス見出し
+      if (!items.length) {
+        try {
+          const txt = await fetchTextTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent('https://trends.google.com/trending/rss?geo=JP')}`);
+          const j = JSON.parse(txt);
+          if (j?.status === 'ok' && Array.isArray(j.items) && j.items.length) {
+            sourceLabel = '日本の急上昇ワード（Yahoo!検索で開く）';
+            items = j.items.slice(0, 15).map((it, idx) => ({
+              rank: idx + 1,
+              word: (it.title || '').trim(),
+              url: `https://search.yahoo.co.jp/search?p=${encodeURIComponent((it.title || '').trim())}`,
+            })).filter(x => x.word);
+          }
+        } catch (e) {}
+      }
+
+      ui.trendsLoading = false;
+      if (items.length) {
+        ui.yahooTrends = items;
+        ui.trendsSource = sourceLabel;
+        ui.trendsFetchedAt = Date.now();
+        ui.trendsError = '';
+        saveYahooCache({ trends: { items, source: sourceLabel, fetchedAt: ui.trendsFetchedAt } });
+      } else if (cached?.items?.length) {
+        ui.yahooTrends = cached.items;
+        ui.trendsSource = cached.source || 'Yahoo!検索上位';
+        ui.trendsFetchedAt = cached.fetchedAt;
+      } else {
+        ui.trendsError = '検索上位を取得できませんでした。';
+      }
+      render();
+    }
+
+    function renderYahooNewsSection() {
+      const catEntry = ui.newsCache[ui.newsCategory];
+      const items = catEntry?.items || [];
+      return `
+        <div class="px-3 py-2.5 border-b border-app flex gap-1.5 overflow-x-auto no-scrollbar bg-card/50">
+          ${YAHOO_CATS.map(c => `
+            <button data-news-cat="${c.id}" class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${ui.newsCategory === c.id ? 'bg-[#1DA1F2] text-white' : 'bg-app border border-app hover:border-[#1DA1F2]'}">${c.label}</button>
+          `).join('')}
+        </div>
+        ${ui.newsLoading && !items.length ? '<div class="p-10 text-center text-sm text-muted">Yahoo!ニュースを読み込み中... 📰</div>' : ''}
+        ${ui.newsError && !items.length ? `
+          <div class="p-8 text-center flex flex-col items-center gap-3">
+            <p class="text-sm text-muted">${escapeHtml(ui.newsError)}</p>
+            <div class="flex gap-2">
+              <button id="refreshYahooBtn" class="px-4 py-2 rounded-full bg-[#1DA1F2] text-white text-xs font-bold">再試行</button>
+              <a href="https://news.yahoo.co.jp/" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-full border border-app text-xs font-bold hover:border-[#1DA1F2]">Yahoo!ニュースを開く ↗</a>
+            </div>
+          </div>
+        ` : ''}
+        <div class="divide-y divide-[var(--border-color)]">
+          ${items.map((it, idx) => {
+            const ts = it.pubDate ? new Date(it.pubDate).getTime() : 0;
+            const timeLabel = ts && !isNaN(ts) ? formatTimeAgo(ts) + '前' : '';
+            return `
+              <div class="px-4 py-3.5 hover-app transition flex gap-3 items-start">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 text-[11px] text-muted mb-1">
+                    <span class="font-bold text-[#ff0033]">Yahoo!ニュース</span>
+                    ${timeLabel ? `<span>· ${timeLabel}</span>` : ''}
+                  </div>
+                  <a href="${escapeHtml(it.link)}" target="_blank" rel="noopener noreferrer" class="font-bold text-[15px] leading-snug hover:text-[#1DA1F2] hover:underline block">${escapeHtml(it.title)}</a>
+                  ${it.desc ? `<p class="text-xs text-muted mt-1 line-clamp-2 leading-relaxed">${escapeHtml(it.desc)}</p>` : ''}
+                  <div class="mt-2.5 flex items-center gap-2">
+                    <button data-quote-news="${idx}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-app text-[11px] font-bold hover:border-[#1DA1F2] hover:text-[#1DA1F2] transition">
+                      <i data-lucide="feather" class="w-3 h-3"></i><span>Zで共有</span>
+                    </button>
+                    <a href="${escapeHtml(it.link)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-app text-[11px] font-bold text-muted hover:text-main transition">
+                      <span>記事を読む ↗</span>
+                    </a>
+                  </div>
+                </div>
+                ${it.image ? `<img src="${escapeHtml(it.image)}" loading="lazy" alt="" class="w-20 h-20 rounded-xl object-cover shrink-0 border border-app" />` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderYahooTrendsSection() {
+      const items = ui.yahooTrends || [];
+      return `
+        <div class="px-4 py-2.5 bg-card/50 border-b border-app flex items-center justify-between text-xs text-muted">
+          <span>${escapeHtml(ui.trendsSource || 'Yahoo!リアルタイム検索')}</span>
+          <a href="https://search.yahoo.co.jp/realtime" target="_blank" rel="noopener noreferrer" class="text-[#1DA1F2] font-bold hover:underline">Yahoo!リアルタイム検索 ↗</a>
+        </div>
+        ${ui.trendsLoading && !items.length ? '<div class="p-10 text-center text-sm text-muted">最近の話題を取得中... 🔥</div>' : ''}
+        ${ui.trendsError && !items.length ? `
+          <div class="p-8 text-center flex flex-col items-center gap-3">
+            <p class="text-sm text-muted">${escapeHtml(ui.trendsError)}</p>
+            <div class="flex gap-2">
+              <button id="refreshYahooBtn" class="px-4 py-2 rounded-full bg-[#1DA1F2] text-white text-xs font-bold">再試行</button>
+              <a href="https://search.yahoo.co.jp/realtime" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-full border border-app text-xs font-bold hover:border-[#1DA1F2]">Yahoo!で直接見る ↗</a>
+            </div>
+          </div>
+        ` : ''}
+        <div class="divide-y divide-[var(--border-color)]">
+          ${items.map(tr => `
+            <div class="px-4 py-3 hover-app transition flex items-center justify-between gap-3">
+              <a href="${escapeHtml(tr.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 min-w-0 flex-1 group">
+                <span class="w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${tr.rank <= 3 ? 'bg-[#1DA1F2] text-white' : 'bg-card border border-app text-muted'}">${tr.rank}</span>
+                <div class="min-w-0">
+                  <div class="font-bold text-[15px] truncate group-hover:text-[#1DA1F2] group-hover:underline">${escapeHtml(tr.word)}</div>
+                  <div class="text-[11px] text-muted">Yahoo!検索で話題をチェック ↗</div>
+                </div>
+              </a>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button data-search-keyword="${escapeHtml(tr.word)}" class="px-2.5 py-1 rounded-full border border-app text-[11px] font-bold hover:border-[#1DA1F2] hover:text-[#1DA1F2] transition">Z検索</button>
+                <button data-tweet-keyword="${escapeHtml(tr.word)}" class="px-2.5 py-1 rounded-full bg-[#1DA1F2]/10 text-[#1DA1F2] text-[11px] font-bold hover:bg-[#1DA1F2]/20 transition">つぶやく</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
     function getReplyCount(postId) {
       return Object.values(state.replyMap).filter(pid => pid === postId).length;
     }
@@ -2527,6 +2849,36 @@ exception when duplicate_object then null; end $$;`;
         return;
       }
 
+      if (ui.activeTab === 'news') {
+        const fetchedAt = ui.newsTab === 'yahoo_news' ? (ui.newsCache[ui.newsCategory]?.fetchedAt || 0) : ui.trendsFetchedAt;
+        container.innerHTML = `
+          <div class="sticky top-0 z-20 glass-header border-b border-app">
+            <div class="px-4 py-3 flex items-center justify-between">
+              <div>
+                <h2 class="text-xl font-extrabold">ニュース &amp; 最近の話題</h2>
+                <p class="text-[11px] text-muted">${fetchedAt ? '最終更新: ' + formatTimeAgo(fetchedAt) + '前' : 'Yahoo!から最新情報を取得'}</p>
+              </div>
+              <button id="refreshYahooBtn" class="px-3 py-1.5 rounded-full border border-app hover:border-[#1DA1F2] text-xs font-bold flex items-center gap-1.5 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5 ${(ui.newsLoading || ui.trendsLoading) ? 'animate-spin' : ''}"></i>
+                <span>更新</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 text-sm font-bold border-t border-app">
+              <button data-news-subtab="yahoo_news" class="py-3 hover-app relative ${ui.newsTab === 'yahoo_news' ? 'text-main' : 'text-muted'}">
+                📰 Yahoo!ニュース
+                ${ui.newsTab === 'yahoo_news' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+              </button>
+              <button data-news-subtab="yahoo_trends" class="py-3 hover-app relative ${ui.newsTab === 'yahoo_trends' ? 'text-main' : 'text-muted'}">
+                🔥 Yahoo!検索上位
+                ${ui.newsTab === 'yahoo_trends' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+              </button>
+            </div>
+          </div>
+          ${ui.newsTab === 'yahoo_news' ? renderYahooNewsSection() : renderYahooTrendsSection()}
+        `;
+        return;
+      }
+
       if (ui.activeTab === 'explore') {
         const q = ui.searchQuery.trim().toLowerCase();
         let filtered = state.posts.filter(p => isPostVisible(p) && (!q || p.content.toLowerCase().includes(q)));
@@ -2544,16 +2896,16 @@ exception when duplicate_object then null; end $$;`;
                 <input id="exploreSearchInput" type="text" value="${escapeHtml(ui.searchQuery)}" placeholder="キーワードや #ハッシュタグ で検索" class="w-full bg-card border border-app focus:border-[#1DA1F2] rounded-full py-2.5 pl-11 pr-4 text-sm outline-none" />
               </div>
             </div>
-            <div class="grid grid-cols-4 text-sm font-bold">
-              ${[['top','話題'],['latest','最新'],['media','画像'],['users','ユーザー']].map(([k, label]) => `
-                <button data-explore-filter="${k}" class="py-3 hover-app relative ${ui.exploreFilter === k ? 'text-main' : 'text-muted'}">
+            <div class="grid grid-cols-6 text-xs sm:text-sm font-bold">
+              ${[['top','話題'],['news','ニュース'],['trends','検索上位'],['latest','最新'],['media','画像'],['users','ユーザー']].map(([k, label]) => `
+                <button data-explore-filter="${k}" class="py-3 hover-app relative truncate px-1 ${ui.exploreFilter === k ? 'text-main' : 'text-muted'}">
                   ${label}
-                  ${ui.exploreFilter === k ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+                  ${ui.exploreFilter === k ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
                 </button>
               `).join('')}
             </div>
           </div>
-          ${ui.exploreFilter === 'users' ? (() => {
+          ${ui.exploreFilter === 'news' ? renderYahooNewsSection() : ui.exploreFilter === 'trends' ? renderYahooTrendsSection() : ui.exploreFilter === 'users' ? (() => {
             const matchedUsers = Object.values(state.users).filter(u => !q || (u.name || '').toLowerCase().includes(q) || (u.handle || '').toLowerCase().includes(q) || (u.bio || '').toLowerCase().includes(q));
             return `<div class="divide-y divide-[var(--border-color)]">${matchedUsers.length ? matchedUsers.map(u => {
               const following = state.followingIds.includes(u.id);
@@ -2802,6 +3154,7 @@ exception when duplicate_object then null; end $$;`;
       const navItems = [
         { id: 'home', label: 'ホーム', icon: 'home' },
         { id: 'explore', label: '話題を検索', icon: 'hash' },
+        { id: 'news', label: 'ニュース', icon: 'newspaper' },
         { id: 'notifications', label: '通知', icon: 'bell', badge: state.notifications.length },
         { id: 'messages', label: 'メッセージ', icon: 'mail' },
         { id: 'bookmarks', label: 'ブックマーク', icon: 'bookmark' },
@@ -2822,7 +3175,7 @@ exception when duplicate_object then null; end $$;`;
         `;
       }).join('');
 
-      document.getElementById('mobileNav').innerHTML = navItems.slice(0, 5).map(item => {
+      document.getElementById('mobileNav').innerHTML = ['home','explore','news','notifications','messages'].map(id => navItems.find(n => n.id === id)).filter(Boolean).map(item => {
         const active = ui.activeTab === item.id;
         return `<button data-nav="${item.id}" class="relative p-2 ${active ? 'text-[#1DA1F2]' : 'text-muted'}"><i data-lucide="${item.icon}" class="w-6 h-6"></i></button>`;
       }).join('');
@@ -2841,15 +3194,26 @@ exception when duplicate_object then null; end $$;`;
         matches.forEach(tag => { tagCounts[tag] = (tagCounts[tag] || 0) + 1; });
       });
       const sortedTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
-      document.getElementById('trendsList').innerHTML = sortedTags.length
-        ? sortedTags.map(([tag, count], i) => `
-          <button data-hashtag="${escapeHtml(tag)}" class="w-full text-left px-4 py-3 hover-app transition block">
-            <div class="text-xs text-muted">${i + 1} · 日本のトレンド</div>
-            <div class="font-bold text-sm mt-0.5">${escapeHtml(tag)}</div>
-            <div class="text-xs text-muted mt-0.5">${count} 件のツイート</div>
-          </button>
+      const yahooTop = (ui.yahooTrends || []).slice(0, 5);
+      document.getElementById('trendsList').innerHTML = yahooTop.length
+        ? yahooTop.map(tr => `
+          <div class="px-4 py-2.5 hover-app transition flex items-center justify-between gap-2">
+            <a href="${escapeHtml(tr.url)}" target="_blank" rel="noopener noreferrer" class="min-w-0 flex-1 block">
+              <div class="text-[11px] text-muted">${tr.rank} · Yahoo!検索上位</div>
+              <div class="font-bold text-sm mt-0.5 truncate hover:text-[#1DA1F2]">${escapeHtml(tr.word)}</div>
+            </a>
+            <button data-search-keyword="${escapeHtml(tr.word)}" class="text-[11px] text-[#1DA1F2] font-bold hover:underline shrink-0">Z検索</button>
+          </div>
         `).join('')
-        : '<div class="px-4 py-4 text-xs text-muted">#ハッシュタグ 付きでツイートするとトレンドに表示されます</div>';
+        : (sortedTags.length
+          ? sortedTags.map(([tag, count], i) => `
+            <button data-hashtag="${escapeHtml(tag)}" class="w-full text-left px-4 py-3 hover-app transition block">
+              <div class="text-xs text-muted">${i + 1} · 日本のトレンド</div>
+              <div class="font-bold text-sm mt-0.5">${escapeHtml(tag)}</div>
+              <div class="text-xs text-muted mt-0.5">${count} 件のツイート</div>
+            </button>
+          `).join('')
+          : '<div class="px-4 py-4 text-xs text-muted">トレンドを取得中...</div>');
 
       const suggestions = Object.values(state.users).filter(u => u.id !== state.me?.id).slice(0, 3);
       document.getElementById('whoToFollowList').innerHTML = suggestions.length
@@ -3493,7 +3857,65 @@ exception when duplicate_object then null; end $$;`;
       }
       const showFollowListBtn = t.closest('[data-show-follow-list]');
       if (showFollowListBtn) { openFollowListModal(showFollowListBtn.dataset.showFollowList); return; }
-      if (t.closest('#showExploreTrendsBtn')) { ui.activeTab = 'explore'; render(); return; }
+      if (t.closest('#showExploreTrendsBtn')) { ui.activeTab = 'news'; ui.newsTab = 'yahoo_trends'; fetchYahooTrends(); render(); return; }
+      const newsSubBtn = t.closest('[data-news-subtab]');
+      if (newsSubBtn) {
+        ui.newsTab = newsSubBtn.dataset.newsSubtab;
+        if (ui.newsTab === 'yahoo_news') fetchYahooNews(ui.newsCategory);
+        else fetchYahooTrends();
+        render(); return;
+      }
+      const newsCatBtn = t.closest('[data-news-cat]');
+      if (newsCatBtn) {
+        ui.newsCategory = newsCatBtn.dataset.newsCat;
+        fetchYahooNews(ui.newsCategory);
+        render(); return;
+      }
+      if (t.closest('#refreshYahooBtn')) {
+        if (ui.activeTab === 'explore' && ui.exploreFilter === 'trends') fetchYahooTrends(true);
+        else if (ui.activeTab === 'explore' && ui.exploreFilter === 'news') fetchYahooNews(ui.newsCategory, true);
+        else if (ui.newsTab === 'yahoo_trends') fetchYahooTrends(true);
+        else fetchYahooNews(ui.newsCategory, true);
+        return;
+      }
+      const quoteNewsBtn = t.closest('[data-quote-news]');
+      if (quoteNewsBtn) {
+        const idx = Number(quoteNewsBtn.dataset.quoteNews);
+        const item = (ui.newsCache[ui.newsCategory]?.items || [])[idx];
+        if (item) {
+          openComposeModal();
+          const ta = document.getElementById('modalComposeText');
+          if (ta) {
+            ta.value = `${item.title}
+${item.link}
+#Yahooニュース`;
+            ta.dispatchEvent(new Event('input'));
+          }
+        }
+        return;
+      }
+      const searchKwBtn = t.closest('[data-search-keyword]');
+      if (searchKwBtn) {
+        ui.searchQuery = searchKwBtn.dataset.searchKeyword;
+        ui.activeTab = 'explore';
+        ui.exploreFilter = 'latest';
+        ui.activePostId = null;
+        const gInp = document.getElementById('globalSearchInput');
+        if (gInp) gInp.value = ui.searchQuery;
+        render(); return;
+      }
+      const tweetKwBtn = t.closest('[data-tweet-keyword]');
+      if (tweetKwBtn) {
+        const kw = tweetKwBtn.dataset.tweetKeyword;
+        openComposeModal();
+        const ta = document.getElementById('modalComposeText');
+        if (ta) {
+          ta.value = `#${kw.replace(/\s+/g, '')} `;
+          ta.dispatchEvent(new Event('input'));
+          ta.focus();
+        }
+        return;
+      }
 
       if (t.closest('#inlineLoginBtn') || t.closest('#rightOpenAuthBtn') || t.closest('#accountMenuBtn')) { openAuthModal(); return; }
       if (t.closest('#closeModalBtn') || t.id === 'modalRoot') { closeModal(); return; }
@@ -3572,7 +3994,7 @@ exception when duplicate_object then null; end $$;`;
       if (drawerDmBtn) { ui.activeTab = 'messages'; ui.activeDmUserId = drawerDmBtn.dataset.drawerDm; ui.dmDrawerOpen = false; render(); return; }
 
       const navBtn = t.closest('[data-nav]');
-      if (navBtn) { ui.visibleLimit = 30; ui.activeTab = navBtn.dataset.nav; ui.activePostId = null; ui.activeListId = null; if (ui.activeTab === 'profile') ui.profileUserId = state.me?.id || 'guest'; render(); return; }
+      if (navBtn) { ui.visibleLimit = 30; ui.activeTab = navBtn.dataset.nav; ui.activePostId = null; ui.activeListId = null; if (ui.activeTab === 'profile') ui.profileUserId = state.me?.id || 'guest'; if (ui.activeTab === 'news') { if (ui.newsTab === 'yahoo_news') fetchYahooNews(ui.newsCategory); else fetchYahooTrends(); } render(); return; }
       if (t.closest('#logoBtn') || t.closest('#backHomeBtn')) { ui.activeTab = 'home'; ui.activePostId = null; render(); return; }
       if (t.closest('#backFromDetailBtn')) { ui.activePostId = null; render(); return; }
       if (t.closest('#backToListsBtn')) { ui.activeListId = null; render(); return; }
@@ -3581,7 +4003,7 @@ exception when duplicate_object then null; end $$;`;
       const feedBtn = t.closest('[data-home-feed]');
       if (feedBtn) { ui.visibleLimit = 30; ui.homeFeed = feedBtn.dataset.homeFeed; render(); return; }
       const expBtn = t.closest('[data-explore-filter]');
-      if (expBtn) { ui.visibleLimit = 30; ui.exploreFilter = expBtn.dataset.exploreFilter; render(); return; }
+      if (expBtn) { ui.visibleLimit = 30; ui.exploreFilter = expBtn.dataset.exploreFilter; if (ui.exploreFilter === 'news') fetchYahooNews(ui.newsCategory); if (ui.exploreFilter === 'trends') fetchYahooTrends(); render(); return; }
       const themeBtn = t.closest('.theme-btn');
       if (themeBtn) { applyTheme(themeBtn.dataset.theme); return; }
 
@@ -3931,6 +4353,7 @@ exception when duplicate_object then null; end $$;`;
     }
     render();
     loadPosts();
+    fetchYahooTrends();
     setInterval(postAiAmbientTweet, 65000);
   </script>
 </body>
