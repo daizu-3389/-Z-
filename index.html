@@ -260,6 +260,16 @@
     const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const LOCAL_KEY = 'z_twitter_extras_v1';
+    const KNOWN_PROFILES_KEY = 'z_known_profiles_v1';
+    const PROFILE_UPDATES_KEY = 'z_profile_updates_v1';
+    const PASSWORD_COOLDOWN_MS = 8 * 24 * 60 * 60 * 1000;
+    let hasLoadedProfilesOnce = false;
+    function loadProfileUpdates() {
+      try { return JSON.parse(localStorage.getItem(PROFILE_UPDATES_KEY) || '[]'); } catch (e) { return []; }
+    }
+    function saveProfileUpdates(list) {
+      try { localStorage.setItem(PROFILE_UPDATES_KEY, JSON.stringify((list || []).slice(0, 30))); } catch (e) {}
+    }
 
     function loadExtras() {
       try {
@@ -332,6 +342,7 @@
       scheduledPosts: saved.scheduledPosts || [],
       profileOverrides: saved.profileOverrides || {},
       notifications: [],
+      profileUpdates: loadProfileUpdates(),
       followersMap: {},
       followingMap: {},
       schemaReady: {
@@ -662,6 +673,8 @@ exception when duplicate_object then null; end $$;`;
       authInputMode: 'zmail', // 'zmail' | 'email'
       authMsg: '',
       aiTyping: false,
+      dmSending: false,
+      postSending: false,
       edgeAiStatus: 'unknown', // 'unknown' | 'ready' | 'unavailable'
       newsTab: 'yahoo_news', // 'yahoo_news' | 'yahoo_trends'
       newsSource: 'yahoo', // 'yahoo' | 'nhk' | 'line'
@@ -1889,7 +1902,7 @@ exception when duplicate_object then null; end $$;`;
       }
 
       // Parallel fetch for all social tables
-      let profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color,avatar_url,header_url,location,website');
+      let profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color,avatar_url,header_url,location,website,updated_at');
       if (mySeq !== loadPostsSeq) return;
       if (profRes.error && isSchemaMissingError(profRes.error)) {
         profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color');
@@ -1906,23 +1919,67 @@ exception when duplicate_object then null; end $$;`;
       if (profRes.error && isSchemaMissingError(profRes.error)) state.schemaReady.profiles = false;
       else if (profRes.data) {
         state.schemaReady.profiles = true;
+        let knownProfiles = {};
+        try { knownProfiles = JSON.parse(localStorage.getItem(KNOWN_PROFILES_KEY) || '{}'); } catch (e) {}
+        let updatesChanged = false;
         for (const pr of profRes.data) {
           const prev = state.users[pr.id] || {};
+          const nextAvatarUrl = 'avatar_url' in pr ? pr.avatar_url : (prev.avatarUrl ?? null);
+          const nextHeaderUrl = 'header_url' in pr ? pr.header_url : (prev.headerUrl ?? null);
+          const nextColor = pr.avatar_color || prev.color || colorFor(pr.id);
+          const nextName = pr.display_name || pr.username || prev.name || 'user';
+          const nextHandle = pr.username || prev.handle || 'user';
+
+          const snap = knownProfiles[pr.id];
+          if (snap && pr.id !== state.me?.id) {
+            const avatarChanged = (snap.avatarUrl || '') !== (nextAvatarUrl || '') || (snap.avatarColor || '') !== (nextColor || '');
+            const headerChanged = (snap.headerUrl || '') !== (nextHeaderUrl || '');
+            if (avatarChanged || headerChanged) {
+              const kind = avatarChanged && headerChanged ? 'both' : avatarChanged ? 'avatar' : 'header';
+              const evTs = pr.updated_at ? new Date(pr.updated_at).getTime() : Date.now();
+              const latestSame = state.profileUpdates.find(u => u.userId === pr.id && u.kind === kind && Math.abs(u.createdAt - evTs) < 5000);
+              if (!latestSame) {
+                state.profileUpdates.unshift({
+                  id: `np_${pr.id}_${evTs}_${kind}`,
+                  userId: pr.id,
+                  kind,
+                  createdAt: evTs,
+                });
+                state.profileUpdates = state.profileUpdates.slice(0, 30);
+                updatesChanged = true;
+                if (hasLoadedProfilesOnce) {
+                  const label = kind === 'both' ? 'アイコンと背景' : kind === 'header' ? '背景（ヘッダー）' : 'アイコン';
+                  showToast(`@${nextHandle} さんが${label}を変更しました ✨`);
+                }
+              }
+            }
+          }
+          knownProfiles[pr.id] = {
+            avatarUrl: nextAvatarUrl || '',
+            avatarColor: nextColor || '',
+            headerUrl: nextHeaderUrl || '',
+            updatedAt: pr.updated_at || '',
+          };
+
           state.users[pr.id] = {
             ...prev,
             id: pr.id,
-            name: pr.display_name || pr.username || prev.name || 'user',
-            handle: pr.username || prev.handle || 'user',
+            name: nextName,
+            handle: nextHandle,
             bio: pr.bio ?? prev.bio ?? 'Z を利用中',
-            color: pr.avatar_color || prev.color || colorFor(pr.id),
-            avatarUrl: pr.avatar_url ?? prev.avatarUrl ?? null,
-            headerUrl: pr.header_url ?? prev.headerUrl ?? null,
+            color: nextColor,
+            avatarUrl: nextAvatarUrl,
+            headerUrl: nextHeaderUrl,
             location: pr.location ?? prev.location ?? '',
             website: pr.website ?? prev.website ?? '',
+            updatedAt: pr.updated_at || prev.updatedAt || '',
             joined: prev.joined || '2026年',
             verified: pr.id === state.me?.id ? true : !!prev.verified,
           };
         }
+        hasLoadedProfilesOnce = true;
+        try { localStorage.setItem(KNOWN_PROFILES_KEY, JSON.stringify(knownProfiles)); } catch (e) {}
+        if (updatesChanged) saveProfileUpdates(state.profileUpdates);
       }
 
       if (repRes.error && isSchemaMissingError(repRes.error)) state.schemaReady.reposts = false;
@@ -2029,8 +2086,17 @@ exception when duplicate_object then null; end $$;`;
             }
           }
         }
+        for (const pu of (state.profileUpdates || [])) {
+          if (pu.userId !== state.me.id) {
+            notifs.push({ id: pu.id, type: 'profile_change', kind: pu.kind, fromUserId: pu.userId, createdAt: pu.createdAt });
+          }
+        }
         notifs.sort((a, b) => b.createdAt - a.createdAt);
         state.notifications = notifs;
+      } else {
+        state.notifications = (state.profileUpdates || []).map(pu => ({
+          id: pu.id, type: 'profile_change', kind: pu.kind, fromUserId: pu.userId, createdAt: pu.createdAt,
+        }));
       }
 
       render();
@@ -2073,6 +2139,7 @@ exception when duplicate_object then null; end $$;`;
     // 4. Actions (Full Supabase Sync + Graceful Fallback)
     // =========================================================
     async function createPost({ content, image = null, poll = null, replyToId = null, quotePostId = null, threadTexts = null }) {
+      if (ui.postSending) return false;
       if (!state.me) {
         openAuthModal();
         showToast('ツイートするにはログインしてください');
@@ -2085,47 +2152,51 @@ exception when duplicate_object then null; end $$;`;
         return false;
       }
 
-      let uploadedImageUrl = null;
-      if (image) {
-        showToast('画像をアップロード中...');
-        uploadedImageUrl = await uploadImageToSupabase(image);
-      }
+      ui.postSending = true;
+      try {
+        let uploadedImageUrl = null;
+        if (image) {
+          showToast('画像をアップロード中...');
+          uploadedImageUrl = await uploadImageToSupabase(image);
+        }
 
-      let prevId = replyToId;
-      for (let i = 0; i < items.length; i++) {
-        let body = items[i].trim();
-        if (i === 0 && ui.composeLocation) body += `
-📍 ${ui.composeLocation}`;
-        const payload = { content: body };
-        if (state.schemaReady.postsExtra) {
-          if (i === 0 && uploadedImageUrl) payload.image_url = uploadedImageUrl;
-          if (prevId) payload.reply_to_id = String(prevId);
-          if (i === 0 && quotePostId) payload.quote_to_id = String(quotePostId);
-          if (i === 0 && poll) payload.poll_data = { options: poll.options.map(o => ({ id: o.id, label: o.label })) };
-        }
-        const { data, error } = await sb.from('posts').insert(payload).select('id').single();
-        if (error) {
-          showToast('投稿エラー: ' + error.message);
-          return false;
-        }
-        const newId = data?.id;
-        if (newId) {
-          if (!state.schemaReady.postsExtra) {
-            if (i === 0 && uploadedImageUrl) state.images[newId] = uploadedImageUrl;
-            if (i === 0 && poll) state.polls[newId] = poll;
-            if (prevId) state.replyMap[newId] = prevId;
-            if (i === 0 && quotePostId) state.quoteMap[newId] = quotePostId;
+        let prevId = replyToId;
+        for (let i = 0; i < items.length; i++) {
+          let body = items[i].trim();
+          if (i === 0 && ui.composeLocation) body += `\n📍 ${ui.composeLocation}`;
+          const payload = { content: body };
+          if (state.schemaReady.postsExtra) {
+            if (i === 0 && uploadedImageUrl) payload.image_url = uploadedImageUrl;
+            if (prevId) payload.reply_to_id = String(prevId);
+            if (i === 0 && quotePostId) payload.quote_to_id = String(quotePostId);
+            if (i === 0 && poll) payload.poll_data = { options: poll.options.map(o => ({ id: o.id, label: o.label })) };
           }
-          prevId = newId;
+          const { data, error } = await sb.from('posts').insert(payload).select('id').single();
+          if (error) {
+            showToast('投稿エラー: ' + error.message);
+            return false;
+          }
+          const newId = data?.id;
+          if (newId) {
+            if (!state.schemaReady.postsExtra) {
+              if (i === 0 && uploadedImageUrl) state.images[newId] = uploadedImageUrl;
+              if (i === 0 && poll) state.polls[newId] = poll;
+              if (prevId) state.replyMap[newId] = prevId;
+              if (i === 0 && quotePostId) state.quoteMap[newId] = quotePostId;
+            }
+            prevId = newId;
+          }
         }
+        saveExtras();
+        showToast(items.length > 1 ? `${items.length}件のスレッドを送信しました` : 'ツイートを送信しました');
+        await loadPosts();
+        if (prevId) {
+          triggerAiReplyToPost(prevId, first, image || null, replyToId);
+        }
+        return true;
+      } finally {
+        ui.postSending = false;
       }
-      saveExtras();
-      showToast(items.length > 1 ? `${items.length}件のスレッドを送信しました` : 'ツイートを送信しました');
-      await loadPosts();
-      if (prevId) {
-        triggerAiReplyToPost(prevId, first, image || null, replyToId);
-      }
-      return true;
     }
 
     async function toggleLike(postId) {
@@ -2284,51 +2355,81 @@ exception when duplicate_object then null; end $$;`;
     }
 
     async function sendDm(targetUserId, text) {
+      if (ui.dmSending) return;
       const trimmed = (text || '').trim();
       if (!trimmed) return;
       if (!state.me) { openAuthModal(); return; }
       if (isAiUserId(targetUserId)) {
         if (ui.aiTyping) return;
-        const myMsg = { id: 'm_' + Date.now(), senderId: state.me.id, text: trimmed, createdAt: Date.now() };
-        state.aiDms.push(myMsg);
-        state.dms[AI_BOT_ID] = state.aiDms;
-        ui.aiTyping = true;
-        saveExtras();
+        ui.dmSending = true;
         const dmInp = document.getElementById('dmInput');
         if (dmInp) dmInp.value = '';
+        const sendBtn = document.getElementById('sendDmBtn');
+        if (sendBtn) sendBtn.disabled = true;
+        try {
+          const myMsg = { id: 'm_' + Date.now(), senderId: state.me.id, text: trimmed, createdAt: Date.now() };
+          state.aiDms.push(myMsg);
+          state.dms[AI_BOT_ID] = state.aiDms;
+          ui.aiTyping = true;
+          saveExtras();
+          render();
+          const dmBox = document.getElementById('dmMessagesScroll');
+          if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
+          const replyText = await callGeminiBrain({
+            userText: trimmed,
+            mode: 'dm',
+            history: state.aiDms,
+          });
+          ui.aiTyping = false;
+          state.aiDms.push({
+            id: 'm_ai_' + Date.now(),
+            senderId: AI_BOT_ID,
+            text: replyText,
+            createdAt: Date.now(),
+          });
+          state.dms[AI_BOT_ID] = state.aiDms;
+          saveExtras();
+          render();
+          const dmBox2 = document.getElementById('dmMessagesScroll');
+          if (dmBox2) dmBox2.scrollTop = dmBox2.scrollHeight;
+        } finally {
+          ui.dmSending = false;
+          ui.aiTyping = false;
+          const nextBtn = document.getElementById('sendDmBtn');
+          if (nextBtn) nextBtn.disabled = false;
+        }
+        return;
+      }
+      ui.dmSending = true;
+      const dmInp = document.getElementById('dmInput');
+      if (dmInp) dmInp.value = '';
+      const sendBtn = document.getElementById('sendDmBtn');
+      if (sendBtn) sendBtn.disabled = true;
+      try {
+        if (state.schemaReady.direct_messages) {
+          const { error } = await sb.from('direct_messages').insert({ receiver_id: targetUserId, content: trimmed });
+          if (error) {
+            const curInp = document.getElementById('dmInput');
+            if (curInp && !curInp.value) curInp.value = trimmed;
+            showToast('DM送信エラー: ' + error.message);
+            return;
+          }
+          await loadPosts();
+          const dmBox = document.getElementById('dmMessagesScroll');
+          if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
+          return;
+        }
+        if (!state.dms[targetUserId]) state.dms[targetUserId] = [];
+        state.dms[targetUserId].push({ id: 'm_' + Date.now(), senderId: state.me?.id || 'guest', text: trimmed, createdAt: Date.now() });
+        saveExtras();
         render();
         const dmBox = document.getElementById('dmMessagesScroll');
         if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
-        const replyText = await callGeminiBrain({
-          userText: trimmed,
-          mode: 'dm',
-          history: state.aiDms,
-        });
-        ui.aiTyping = false;
-        state.aiDms.push({
-          id: 'm_ai_' + Date.now(),
-          senderId: AI_BOT_ID,
-          text: replyText,
-          createdAt: Date.now(),
-        });
-        state.dms[AI_BOT_ID] = state.aiDms;
-        saveExtras();
-        render();
-        const dmBox2 = document.getElementById('dmMessagesScroll');
-        if (dmBox2) dmBox2.scrollTop = dmBox2.scrollHeight;
-        return;
+      } finally {
+        ui.dmSending = false;
+        const nextBtn = document.getElementById('sendDmBtn');
+        if (nextBtn) nextBtn.disabled = (ui.aiTyping && targetUserId === AI_BOT_ID);
       }
-      if (state.schemaReady.direct_messages) {
-        const { error } = await sb.from('direct_messages').insert({ receiver_id: targetUserId, content: trimmed });
-        if (!error) {
-          await loadPosts();
-          return;
-        }
-      }
-      if (!state.dms[targetUserId]) state.dms[targetUserId] = [];
-      state.dms[targetUserId].push({ id: 'm_' + Date.now(), senderId: state.me?.id || 'guest', text: trimmed, createdAt: Date.now() });
-      saveExtras();
-      render();
     }
 
     // =========================================================
@@ -2898,6 +2999,13 @@ exception when duplicate_object then null; end $$;`;
                   ${verifiedBadge(author)}
                   <span class="text-sm text-muted truncate">@${escapeHtml(author.handle)}</span>
                   <span class="text-sm text-muted">· ${formatTimeAgo(ts)}</span>
+                  ${(() => {
+                    if (author.id === state.me?.id) return '';
+                    const pu = (state.profileUpdates || []).find(u => u.userId === author.id && (Date.now() - u.createdAt < 86400000));
+                    if (!pu) return '';
+                    const lbl = pu.kind === 'both' ? '✨ アイコン・背景変更' : pu.kind === 'header' ? '🖼️ 背景変更' : '🎨 アイコン変更';
+                    return `<button data-open-profile="${author.id}" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-500 hover:bg-purple-500/20 transition">${lbl}</button>`;
+                  })()}
                 </div>
                 <div class="relative shrink-0">
                   <button data-post-more="${post.id}" class="p-1.5 rounded-full text-muted hover:text-[#1DA1F2] hover:bg-[#1DA1F2]/10 transition" title="もっと見る">
@@ -3064,7 +3172,7 @@ exception when duplicate_object then null; end $$;`;
                 ${allowThread && idPrefix === 'main' ? `
                   <button type="button" id="addThreadTweetBtn" class="w-7 h-7 rounded-full border border-[#1DA1F2] text-[#1DA1F2] hover:bg-[#1DA1F2]/10 flex items-center justify-center font-bold text-sm" title="スレッドにツイートを追加">＋</button>
                 ` : ''}
-                <button type="button" data-submit-post="${idPrefix}" data-reply-to="${replyToId || ''}" data-quote-to="${quotePostId || ''}" class="px-4 py-1.5 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white font-bold text-sm transition">
+                <button type="button" data-submit-post="${idPrefix}" data-reply-to="${replyToId || ''}" data-quote-to="${quotePostId || ''}" ${ui.postSending ? 'disabled' : ''} class="px-4 py-1.5 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] disabled:opacity-50 text-white font-bold text-sm transition">
                   ${replyToId ? '返信' : (threadCount > 1 ? 'すべてツイート' : 'ツイートする')}
                 </button>
               </div>
@@ -3290,6 +3398,13 @@ exception when duplicate_object then null; end $$;`;
               } else if (n.type === 'follow') {
                 iconHtml = '<i data-lucide="user-plus" class="w-5 h-5 text-[#1DA1F2]"></i>';
                 actionText = 'があなたをフォローしました';
+              } else if (n.type === 'profile_change') {
+                iconHtml = '<i data-lucide="sparkles" class="w-5 h-5 text-purple-500"></i>';
+                actionText = n.kind === 'both'
+                  ? 'がアイコンと背景（ヘッダー）を変更しました'
+                  : n.kind === 'header'
+                    ? 'が背景（ヘッダー）を変更しました'
+                    : 'がアイコンを変更しました';
               }
               return `
                 <div ${clickAttr} class="px-4 py-3.5 flex gap-3 hover-app cursor-pointer">
@@ -3361,7 +3476,7 @@ exception when duplicate_object then null; end $$;`;
           </div>
           <div class="p-3 border-t border-app flex items-center gap-2 bg-app">
             <input id="dmInput" type="text" placeholder="@${escapeHtml(activePartner.handle)} に新しいメッセージを作成" class="flex-1 min-w-0 bg-card border border-app focus:border-[#1DA1F2] rounded-full px-4 py-2.5 text-sm outline-none" />
-            <button id="sendDmBtn" data-dm-target="${activePartner.id}" ${ui.aiTyping && activePartner.id === AI_BOT_ID ? 'disabled' : ''} class="px-4 py-2.5 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] disabled:opacity-50 text-white text-sm font-bold shrink-0 transition">送信</button>
+            <button id="sendDmBtn" data-dm-target="${activePartner.id}" ${(ui.dmSending || (ui.aiTyping && activePartner.id === AI_BOT_ID)) ? 'disabled' : ''} class="px-4 py-2.5 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] disabled:opacity-50 text-white text-sm font-bold shrink-0 transition">送信</button>
           </div>
         `;
         return;
@@ -3475,6 +3590,13 @@ exception when duplicate_object then null; end $$;`;
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-sm text-muted">@${escapeHtml(user.handle)}</span>
               ${followsMe ? '<span class="text-[11px] px-2 py-0.5 rounded bg-card border border-app text-muted">フォローされています</span>' : ''}
+              ${(() => {
+                if (isMe) return '';
+                const pu = (state.profileUpdates || []).find(u => u.userId === user.id && (Date.now() - u.createdAt < 7 * 86400000));
+                if (!pu) return '';
+                const lbl = pu.kind === 'both' ? '✨ アイコン・背景を変更' : pu.kind === 'header' ? '🖼️ 背景を変更' : '🎨 アイコンを変更';
+                return `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-500">${lbl}（${formatTimeAgo(pu.createdAt)}前）</span>`;
+              })()}
             </div>
             <p class="mt-2.5 text-sm leading-relaxed">${escapeHtml(user.bio || '')}</p>
             <div class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -3706,17 +3828,35 @@ exception when duplicate_object then null; end $$;`;
       return s;
     }
 
+    function getPasswordChangeLockInfo() {
+      if (!state.me) return { locked: false, lastChangedAt: 0, unlockAt: 0, remainingText: '' };
+      const metaTs = state.me.user_metadata?.password_changed_at ? new Date(state.me.user_metadata.password_changed_at).getTime() : 0;
+      let localTs = 0;
+      try { localTs = Number(localStorage.getItem('z_pw_changed_at_' + state.me.id) || 0) || 0; } catch (e) {}
+      const lastChangedAt = Math.max(isNaN(metaTs) ? 0 : metaTs, localTs);
+      if (!lastChangedAt) return { locked: false, lastChangedAt: 0, unlockAt: 0, remainingText: '' };
+      const unlockAt = lastChangedAt + PASSWORD_COOLDOWN_MS;
+      const remMs = unlockAt - Date.now();
+      if (remMs <= 0) return { locked: false, lastChangedAt, unlockAt, remainingText: '' };
+      const days = Math.floor(remMs / 86400000);
+      const hours = Math.floor((remMs % 86400000) / 3600000);
+      const mins = Math.max(1, Math.floor((remMs % 3600000) / 60000));
+      const remainingText = days > 0 ? `あと${days}日${hours}時間` : hours > 0 ? `あと${hours}時間${mins}分` : `あと${mins}分`;
+      return { locked: true, lastChangedAt, unlockAt, remainingText };
+    }
+
     function openAuthModal() {
       if (state.me) {
         const me = getMeObj();
         const isZMail = (state.me.email || '').endsWith(Z_VIRTUAL_DOMAIN);
+        const pwLock = getPasswordChangeLockInfo();
         openModal(`
-          <div class="w-full max-w-sm bg-app border border-app rounded-2xl shadow-2xl mt-12 overflow-hidden">
+          <div class="w-full max-w-sm bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
             <div class="px-4 py-3 border-b border-app flex items-center justify-between">
               <span class="font-extrabold">アカウント</span>
               <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <div class="p-4 flex flex-col gap-3">
+            <div class="p-4 flex flex-col gap-3.5 max-h-[80vh] overflow-y-auto">
               <div class="flex items-center gap-3">
                 ${renderAvatar(me, 'w-11 h-11 text-base')}
                 <div class="min-w-0 flex-1">
@@ -3724,6 +3864,24 @@ exception when duplicate_object then null; end $$;`;
                   <div class="text-xs text-muted truncate">${escapeHtml(state.me.email || '')}</div>
                   ${isZMail ? '<span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">🔒 Z専用メアド（本物のメアド不使用）</span>' : ''}
                 </div>
+              </div>
+              <div class="p-3 rounded-xl border border-app bg-card flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-xs">パスワード変更</span>
+                  <span class="text-[10px] font-bold ${pwLock.locked ? 'text-amber-500' : 'text-muted'}">${pwLock.locked ? '🔒 変更制限中' : '8日間に1回まで'}</span>
+                </div>
+                ${pwLock.locked ? `
+                  <div class="text-xs text-amber-500 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 leading-relaxed">
+                    🔒 パスワードは変更後8日間は再変更できません。<br>
+                    <strong>${pwLock.remainingText}</strong>（${formatFullDateTime(pwLock.unlockAt)} 以降に変更可能）
+                  </div>
+                ` : `
+                  <input id="newPasswordInput" type="password" placeholder="新しいパスワード（6文字以上）" autocomplete="new-password" class="w-full bg-app border border-app rounded-xl px-3 py-2 text-xs outline-none focus:border-[#1DA1F2]" />
+                  <input id="confirmPasswordInput" type="password" placeholder="新しいパスワード（確認用）" autocomplete="new-password" class="w-full bg-app border border-app rounded-xl px-3 py-2 text-xs outline-none focus:border-[#1DA1F2]" />
+                  <p id="changePasswordMsg" class="text-[11px] text-amber-500 min-h-[14px]"></p>
+                  <button id="changePasswordBtn" class="w-full py-2 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white font-bold text-xs transition">パスワードを変更する</button>
+                  <p class="text-[10px] text-muted">※ 一度変更すると8日間は再変更できなくなります</p>
+                `}
               </div>
               <button id="authLogoutBtn" class="w-full py-2 rounded-full border border-rose-500 text-rose-500 font-bold text-sm hover:bg-rose-500/10 transition">ログアウト</button>
             </div>
@@ -3902,6 +4060,7 @@ exception when duplicate_object then null; end $$;`;
               </div>
             </div>
             <button id="unmuteAllBtn" class="w-full py-2 rounded-full border border-app text-xs font-bold hover:border-[#1DA1F2]">ミュート/ブロック解除 (${state.mutedUserIds.length + state.blockedUserIds.length}人)</button>
+            ${state.me ? '<button id="openAccountPasswordModalBtn" class="w-full py-2 rounded-full border border-[#1DA1F2] text-[#1DA1F2] text-xs font-bold hover:bg-[#1DA1F2]/10 transition">🔑 アカウント・パスワード変更</button>' : ''}
             <div class="p-3 rounded-xl border border-app bg-card flex flex-col gap-2">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-bold text-xs">AI設定（Gemini 2.5 Flash 連携）</span>
@@ -4435,6 +4594,46 @@ ${NEWS_SOURCES[src].hashtag}`;
         }
         return;
       }
+      if (t.closest('#openAccountPasswordModalBtn')) { openAuthModal(); return; }
+      if (t.closest('#changePasswordBtn')) {
+        if (!state.me) return;
+        const lock = getPasswordChangeLockInfo();
+        if (lock.locked) {
+          showToast(`パスワードはあと${lock.remainingText}変更できません`);
+          openAuthModal();
+          return;
+        }
+        const pw = document.getElementById('newPasswordInput')?.value || '';
+        const pw2 = document.getElementById('confirmPasswordInput')?.value || '';
+        const msgEl = document.getElementById('changePasswordMsg');
+        if (pw.length < 6) {
+          if (msgEl) msgEl.textContent = '新しいパスワードは6文字以上で入力してください。';
+          return;
+        }
+        if (pw !== pw2) {
+          if (msgEl) msgEl.textContent = '確認用パスワードが一致しません。';
+          return;
+        }
+        const btn = document.getElementById('changePasswordBtn');
+        if (btn) { btn.disabled = true; btn.textContent = '変更中...'; }
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+        const { data, error } = await sb.auth.updateUser({
+          password: pw,
+          data: { ...(state.me.user_metadata || {}), password_changed_at: nowIso },
+        });
+        if (error) {
+          if (btn) { btn.disabled = false; btn.textContent = 'パスワードを変更する'; }
+          if (msgEl) msgEl.textContent = '変更できませんでした: ' + error.message;
+          return;
+        }
+        try { localStorage.setItem('z_pw_changed_at_' + state.me.id, String(nowMs)); } catch (e) {}
+        if (data?.user) state.me = data.user;
+        else state.me.user_metadata = { ...(state.me.user_metadata || {}), password_changed_at: nowIso };
+        openAuthModal();
+        showToast('パスワードを変更しました！8日間は再変更できません 🔒');
+        return;
+      }
       if (t.closest('#authLogoutBtn')) { await sb.auth.signOut(); closeModal(); showToast('ログアウトしました'); return; }
 
       if (t.closest('#toggleFavModeBtn')) { state.useStarFav = !state.useStarFav; saveExtras(); render(); return; }
@@ -4659,25 +4858,46 @@ ${NEWS_SOURCES[src].hashtag}`;
 
       const submitBtn = t.closest('[data-submit-post]');
       if (submitBtn) {
+        if (ui.postSending || submitBtn.disabled) return;
         const prefix = submitBtn.dataset.submitPost;
         const ta = document.getElementById(`${prefix}ComposeText`);
+        const rawText = ta?.value || '';
+        const prevThreadItems = [...ui.composeThreadItems];
+        const prevImage = ui.composeImage;
+        const prevPollOpen = ui.composePollOpen;
+        const prevLocation = ui.composeLocation;
         let poll = null;
         if (ui.composePollOpen) {
           const o1 = document.getElementById(`${prefix}PollOpt1`)?.value.trim();
           const o2 = document.getElementById(`${prefix}PollOpt2`)?.value.trim();
           if (o1 && o2) poll = { options: [{ id: 'opt_1', label: o1, votes: [] }, { id: 'opt_2', label: o2, votes: [] }] };
         }
+        const hasPayload = !!(rawText.trim() || prevImage || poll || (prefix === 'main' && prevThreadItems.some(x => x.trim())));
+        if (hasPayload) {
+          submitBtn.disabled = true;
+          if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); }
+          if (prefix === 'main') {
+            ui.composeThreadItems = [''];
+            document.querySelectorAll('.thread-compose-input').forEach(el => { el.value = ''; });
+          }
+        }
         const ok = await createPost({
-          content: ta?.value || '',
-          image: ui.composeImage,
+          content: rawText,
+          image: prevImage,
           poll,
           replyToId: submitBtn.dataset.replyTo || null,
           quotePostId: submitBtn.dataset.quoteTo || null,
-          threadTexts: prefix === 'main' && ui.composeThreadItems.length > 1 ? ui.composeThreadItems : null,
+          threadTexts: prefix === 'main' && prevThreadItems.length > 1 ? prevThreadItems : null,
         });
         if (ok) {
           ui.composeImage = null; ui.composePollOpen = false; ui.composeLocation = ''; ui.composeThreadItems = [''];
           if (prefix === 'modal') closeModal();
+        } else if (hasPayload) {
+          const curTa = document.getElementById(`${prefix}ComposeText`);
+          if (curTa && !curTa.value) { curTa.value = rawText; curTa.dispatchEvent(new Event('input')); }
+          if (prefix === 'main') ui.composeThreadItems = prevThreadItems;
+          ui.composeImage = prevImage; ui.composePollOpen = prevPollOpen; ui.composeLocation = prevLocation;
+          submitBtn.disabled = false;
         }
         return;
       }
@@ -4774,8 +4994,9 @@ ${NEWS_SOURCES[src].hashtag}`;
       const tag = e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') {
         if ((e.key === 'Enter' && !e.isComposing) && e.target.id === 'dmInput') {
+          e.preventDefault();
           const btn = document.getElementById('sendDmBtn');
-          if (btn) sendDm(btn.dataset.dmTarget, e.target.value);
+          if (btn && !btn.disabled && !ui.dmSending) sendDm(btn.dataset.dmTarget, e.target.value);
         }
         return;
       }
