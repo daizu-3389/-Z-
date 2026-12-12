@@ -1905,7 +1905,11 @@ exception when duplicate_object then null; end $$;`;
       let profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color,avatar_url,header_url,location,website,updated_at');
       if (mySeq !== loadPostsSeq) return;
       if (profRes.error && isSchemaMissingError(profRes.error)) {
-        profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color');
+        profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color,avatar_url,header_url');
+        if (mySeq !== loadPostsSeq) return;
+        if (profRes.error && isSchemaMissingError(profRes.error)) {
+          profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color');
+        }
       }
       const [repRes, folRes, voteRes, pinRes, bmRes, dmRes] = await Promise.all([
         sb.from('reposts').select('post_id,user_id,created_at'),
@@ -3406,14 +3410,16 @@ exception when duplicate_object then null; end $$;`;
                     ? 'が背景（ヘッダー）を変更しました'
                     : 'がアイコンを変更しました';
               }
+              const showHeaderPreview = n.type === 'profile_change' && (n.kind === 'header' || n.kind === 'both') && from.headerUrl;
               return `
                 <div ${clickAttr} class="px-4 py-3.5 flex gap-3 hover-app cursor-pointer">
                   <div class="pt-1">${iconHtml}</div>
                   <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2 mb-1">
-                      ${renderAvatar(from, 'w-7 h-7 text-xs')}
+                    <div class="flex items-center gap-2.5 mb-1">
+                      ${renderAvatar(from, n.type === 'profile_change' ? 'w-10 h-10 text-sm ring-2 ring-purple-500/40' : 'w-7 h-7 text-xs')}
                       <span class="text-sm"><strong class="font-bold">@${escapeHtml(from.handle)}</strong> さん${actionText}</span>
                     </div>
+                    ${showHeaderPreview ? `<div class="mt-2 mb-1.5 rounded-xl overflow-hidden border border-app h-20 w-full max-w-xs"><img src="${escapeHtml(from.headerUrl)}" alt="新しい背景" class="w-full h-full object-cover" /></div>` : ''}
                     <span class="text-xs text-muted">${formatTimeAgo(n.createdAt)}前</span>
                   </div>
                 </div>
@@ -4751,47 +4757,84 @@ ${NEWS_SOURCES[src].hashtag}`;
         return;
       }
       if (t.closest('#saveProfileBtn') && state.me) {
+        const saveBtn = t.closest('#saveProfileBtn');
+        if (saveBtn.disabled) return;
+        saveBtn.disabled = true;
+        saveBtn.textContent = '保存中...';
         const newName = document.getElementById('editName').value.trim() || getMeObj().name;
         const newBio = document.getElementById('editBio').value.trim();
         const newLocation = (document.getElementById('editLocation')?.value || '').trim();
         const newWebsite = (document.getElementById('editWebsite')?.value || '').trim();
+
+        let finalAvatar = draftEditAvatar;
+        let finalHeader = draftEditHeader;
+        if (finalAvatar && finalAvatar.startsWith('data:')) {
+          finalAvatar = await uploadImageToSupabase(finalAvatar);
+        }
+        if (finalHeader && finalHeader.startsWith('data:')) {
+          finalHeader = await uploadImageToSupabase(finalHeader);
+        }
+
         state.profileOverrides[state.me.id] = {
           ...(state.profileOverrides[state.me.id] || {}),
           name: newName,
           bio: newBio,
           location: newLocation,
           website: newWebsite,
-          avatarUrl: draftEditAvatar,
-          headerUrl: draftEditHeader,
+          avatarUrl: finalAvatar,
+          headerUrl: finalHeader,
           color: draftEditColor,
         };
         saveExtras();
+
+        let syncWarn = '';
         if (state.schemaReady.profiles) {
           const myHandle = state.me.user_metadata?.username || state.me.email?.split('@')[0] || 'user';
-          const upRes = await sb.from('profiles').upsert({
+          let upRes = await sb.from('profiles').upsert({
             id: state.me.id,
             username: myHandle,
             display_name: newName,
             bio: newBio,
             avatar_color: draftEditColor,
-            avatar_url: draftEditAvatar || null,
-            header_url: draftEditHeader || null,
+            avatar_url: finalAvatar || null,
+            header_url: finalHeader || null,
             location: newLocation,
             website: newWebsite,
             updated_at: new Date().toISOString(),
           });
           if (upRes.error && isSchemaMissingError(upRes.error)) {
-            await sb.from('profiles').upsert({
+            upRes = await sb.from('profiles').upsert({
               id: state.me.id,
               username: myHandle,
               display_name: newName,
               bio: newBio,
               avatar_color: draftEditColor,
-              updated_at: new Date().toISOString(),
+              avatar_url: finalAvatar || null,
+              header_url: finalHeader || null,
             });
+            if (upRes.error && isSchemaMissingError(upRes.error)) {
+              upRes = await sb.from('profiles').upsert({
+                id: state.me.id,
+                username: myHandle,
+                display_name: newName,
+                bio: newBio,
+                avatar_color: draftEditColor,
+              });
+              if (!upRes.error) {
+                syncWarn = '他ユーザーに画像を見せるには設定の「拡張SQL」をSupabaseで実行してください';
+              }
+            }
           }
+          if (upRes.error) {
+            syncWarn = 'オンライン保存に失敗: ' + upRes.error.message;
+          }
+        } else {
+          syncWarn = 'profilesテーブル未作成のため他ユーザーには未反映（設定の拡張SQLを実行してください）';
         }
-        closeModal(); showToast('プロフィールとアイコンを更新しました！'); await loadPosts(); return;
+        closeModal();
+        showToast(syncWarn || 'プロフィールとアイコンを更新しました！');
+        await loadPosts();
+        return;
       }
 
       if (t.closest('#addThreadTweetBtn')) {
@@ -5030,6 +5073,7 @@ ${NEWS_SOURCES[src].hashtag}`;
     loadPosts();
     fetchYahooTrends();
     setInterval(() => { if (document.visibilityState === 'visible') postAiAmbientTweet(); }, 120000);
+    setInterval(() => { if (document.visibilityState === 'visible') loadPosts(); }, 15000);
   </script>
 </body>
 </html>
