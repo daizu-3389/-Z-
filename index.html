@@ -241,9 +241,6 @@
     .lightbox-wrap {
       animation: lightboxZoomIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    #mobileDrawer:not(.hidden) > div:last-child {
-      animation: drawerSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-    }
     .toast-enter {
       animation: toastSlideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1);
     }
@@ -809,7 +806,7 @@
         };
       payload.images = Object.fromEntries(Object.entries(state.images || {}).filter(([, v]) => !String(v).startsWith('data:')));
       try { localStorage.setItem(LOCAL_KEY, JSON.stringify(payload)); return; } catch (e) {}
-      try { delete payload.images; payload.dms = {}; payload.aiPosts = (payload.aiPosts || []).slice(0, 10); localStorage.setItem(LOCAL_KEY, JSON.stringify(payload)); } catch (e) {}
+      try { delete payload.images; payload.dms = {}; payload.aiPosts = (payload.aiPosts || []).slice(0, 10); payload.scheduledPosts = (payload.scheduledPosts || []).map(s => ({ ...s, image: s.image && String(s.image).startsWith('data:') ? null : s.image })); localStorage.setItem(LOCAL_KEY, JSON.stringify(payload)); } catch (e) {}
     }
 
     const saved = loadExtras();
@@ -1172,7 +1169,7 @@ exception when duplicate_object then null; end $$;`;
       dmDrawerOpen: false,
       selectedPostIdx: -1,
       renderedPostIds: [],
-      authMode: 'login',
+      activeModalRefresh: null,
       authInputMode: 'zmail', // 'zmail' | 'email'
       authMsg: '',
       aiTyping: false,
@@ -2332,7 +2329,17 @@ exception when duplicate_object then null; end $$;`;
       state.aiPosts.unshift(newPost);
       if (state.aiPosts.length > 40) state.aiPosts = state.aiPosts.slice(0, 40);
       saveExtras();
-      loadPosts();
+      const watchSet = new Set(state.notifyUserIds || []);
+      const baseNotifs = (state.notifications || []).filter(n => n.type !== 'new_post');
+      for (const p of state.posts) {
+        if (watchSet.has(p.user_id) && p.user_id !== state.me?.id) {
+          baseNotifs.push({ id: `np_${p.id}`, type: 'new_post', fromUserId: p.user_id, postId: p.id, preview: p.content || '', createdAt: new Date(p.created_at).getTime() });
+        }
+      }
+      baseNotifs.sort((a, b) => b.createdAt - a.createdAt);
+      state.notifications = baseNotifs;
+      render();
+      if (ui.activeModalRefresh) ui.activeModalRefresh();
     }
 
     function triggerAiReplyToPost(parentId, userText, imageDataUrl = null, grandParentId = null) {
@@ -2919,6 +2926,7 @@ exception when duplicate_object then null; end $$;`;
         if (res.error) showToast('フォローエラー: ' + res.error.message);
         else showToast(already ? `@${u.handle} のフォローを解除しました` : `@${u.handle} をフォローしました`);
         await loadPosts();
+        if (ui.activeModalRefresh) ui.activeModalRefresh();
         return;
       }
       const idx = state.followingIds.indexOf(targetId);
@@ -2926,6 +2934,7 @@ exception when duplicate_object then null; end $$;`;
       else { state.followingIds.push(targetId); showToast(`@${u.handle} をフォローしました`); }
       saveExtras();
       render();
+      if (ui.activeModalRefresh) ui.activeModalRefresh();
     }
 
     function toggleUserNotify(targetId) {
@@ -3101,10 +3110,11 @@ exception when duplicate_object then null; end $$;`;
 
     async function sendGroupMessage(groupId, text) {
       const trimmed = (text || '').trim();
-      if (!trimmed) return;
+      if (!trimmed || ui.dmSending) return;
       if (!state.me) { openAuthModal(); return; }
       const gc = state.groupChats.find(g => g.id === groupId);
       if (!gc) return;
+      ui.dmSending = true;
       const inp = document.getElementById('dmInput');
       if (inp) inp.value = '';
       gc.messages.push({
@@ -3114,6 +3124,7 @@ exception when duplicate_object then null; end $$;`;
         createdAt: Date.now(),
       });
       saveExtras();
+      ui.dmSending = false;
       render();
       const dmBox = document.getElementById('dmMessagesScroll');
       if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
@@ -3206,7 +3217,6 @@ exception when duplicate_object then null; end $$;`;
         ],
       },
     };
-    const YAHOO_CATS = NEWS_SOURCES.yahoo.cats;
 
     function loadYahooCache() {
       try { return JSON.parse(localStorage.getItem(YAHOO_CACHE_KEY) || '{}'); } catch (e) { return {}; }
@@ -4756,6 +4766,7 @@ exception when duplicate_object then null; end $$;`;
         if (window.lucide) lucide.createIcons();
       };
       renderList(inp?.value || '');
+      ui.activeModalRefresh = () => renderList(document.getElementById('userSearchModalInput')?.value || '');
       let fetchTimer = null;
       if (inp) {
         inp.focus();
@@ -4858,6 +4869,7 @@ exception when duplicate_object then null; end $$;`;
     }
 
     function closeModal() {
+      ui.activeModalRefresh = null;
       const root = document.getElementById('modalRoot');
       root.classList.add('hidden');
       root.innerHTML = '';
@@ -5246,6 +5258,7 @@ exception when duplicate_object then null; end $$;`;
           if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); }
           ui.composeImage = null;
         }
+        state.scheduledPosts.sort((a, b) => (a.scheduledTs || 0) - (b.scheduledTs || 0));
         saveExtras();
         closeModal();
         showToast(`📅 ${label} に予約しました`);
@@ -5371,13 +5384,14 @@ exception when duplicate_object then null; end $$;`;
                       <div class="text-xs text-muted truncate">@${escapeHtml(u.handle)}</div>
                     </div>
                   </button>
-                  ${uid !== state.me?.id ? `<button data-follow-user="${uid}" class="px-3 py-1 rounded-full text-xs font-bold shrink-0 ${following ? 'border border-[#1DA1F2] text-[#1DA1F2]' : 'bg-[#1DA1F2] text-white'}">${following ? 'フォロー中' : 'フォロー'}</button>` : ''}
+                  ${uid !== state.me?.id ? `<div class="flex items-center gap-1.5 shrink-0">${renderNotifyBellBtn(uid, 'p-1.5')}<button data-follow-user="${uid}" class="px-3 py-1 rounded-full text-xs font-bold ${following ? 'border border-[#1DA1F2] text-[#1DA1F2]' : 'bg-[#1DA1F2] text-white'}">${following ? 'フォロー中' : 'フォロー'}</button></div>` : ''}
                 </div>
               `;
             }).join('') : `<div class="p-8 text-center text-sm text-muted">まだ${title}はいません。</div>`}
           </div>
         </div>
       `);
+      ui.activeModalRefresh = () => openFollowListModal(spec);
     }
 
     function openUserListModal(spec) {
@@ -5404,13 +5418,14 @@ exception when duplicate_object then null; end $$;`;
                       <div class="text-xs text-muted truncate">@${escapeHtml(u.handle)}</div>
                     </div>
                   </button>
-                  ${uid !== state.me?.id ? `<button data-follow-user="${uid}" class="px-3 py-1 rounded-full text-xs font-bold shrink-0 ${following ? 'border border-[#1DA1F2] text-[#1DA1F2]' : 'bg-[#1DA1F2] text-white'}">${following ? 'フォロー中' : 'フォロー'}</button>` : ''}
+                  ${uid !== state.me?.id ? `<div class="flex items-center gap-1.5 shrink-0">${renderNotifyBellBtn(uid, 'p-1.5')}<button data-follow-user="${uid}" class="px-3 py-1 rounded-full text-xs font-bold ${following ? 'border border-[#1DA1F2] text-[#1DA1F2]' : 'bg-[#1DA1F2] text-white'}">${following ? 'フォロー中' : 'フォロー'}</button></div>` : ''}
                 </div>
               `;
             }).join('') : '<div class="p-8 text-center text-sm text-muted">まだいません。</div>'}
           </div>
         </div>
       `);
+      ui.activeModalRefresh = () => openUserListModal(spec);
     }
 
     // =========================================================
@@ -5504,6 +5519,13 @@ exception when duplicate_object then null; end $$;`;
       }
       const tabTitles = { home: 'ホーム', explore: '話題を検索', news: 'ニュース', notifications: '通知', messages: 'メッセージ', bookmarks: 'ブックマーク', lists: 'リスト', profile: 'プロフィール' };
       document.title = `${ui.activePostId ? 'スレッド' : (tabTitles[ui.activeTab] || 'ホーム')} / Z`;
+      const targetHash = ui.activePostId ? `#tweet-${ui.activePostId}` : '';
+      if (window.location.hash !== targetHash) {
+        try {
+          if (targetHash) history.pushState(null, '', targetHash);
+          else history.pushState(null, '', window.location.pathname + window.location.search);
+        } catch (e) {}
+      }
       if (ui.activeTab === 'messages') {
         const dmBox = document.getElementById('dmMessagesScroll');
         if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
@@ -5514,6 +5536,9 @@ exception when duplicate_object then null; end $$;`;
 
     document.addEventListener('click', async e => {
       const t = e.target;
+      if (!t.closest('#globalSearchInput') && !t.closest('#globalAccountResults')) {
+        document.getElementById('globalAccountResults')?.classList.add('hidden');
+      }
 
       if (!t.closest('#moreMenuBtn') && !t.closest('#moreMenuPopup')) document.getElementById('moreMenuPopup')?.classList.add('hidden');
       if (!t.closest('[data-rt-menu]') && ui.openRetweetMenuId && !t.closest('[data-repost-post]') && !t.closest('[data-quote-post]')) { ui.openRetweetMenuId = null; renderMainView(); if (window.lucide) lucide.createIcons(); }
@@ -5860,7 +5885,6 @@ ${NEWS_SOURCES[src].hashtag}`;
       if (t.closest('#openComposeBtn') || t.closest('#mobileComposeBtn')) { openComposeModal(); return; }
       if (t.closest('#openDraftsModalBtn') || t.closest('#openDraftsModalBtn2')) { openDraftsAndScheduledModal(); return; }
       if (t.closest('#editProfileBtn')) { openEditProfileModal(); return; }
-      if (t.closest('#mobileProfileShortcut')) { ui.activeTab = 'profile'; ui.profileUserId = state.me?.id || 'guest'; ui.activePostId = null; ui.activeListId = null; render(); return; }
       if (t.closest('#mobileAuthQuickBtn')) { openAuthModal(); return; }
       if (t.closest('#mobileDrawerBtn')) {
         const me = getMeObj();
@@ -6069,9 +6093,9 @@ ${NEWS_SOURCES[src].hashtag}`;
       if (t.closest('#unmuteAllBtn')) { state.mutedUserIds = []; state.blockedUserIds = []; saveExtras(); closeModal(); showToast('ミュートとブロックを解除しました'); render(); return; }
 
       const pubDraftBtn = t.closest('[data-publish-draft]');
-      if (pubDraftBtn) { const d = state.drafts.splice(Number(pubDraftBtn.dataset.publishDraft), 1)[0]; closeModal(); if (d) createPost({ content: d.text }); return; }
+      if (pubDraftBtn) { const d = state.drafts.splice(Number(pubDraftBtn.dataset.publishDraft), 1)[0]; saveExtras(); closeModal(); if (d) createPost({ content: d.text, image: d.image || null }); return; }
       const pubSchedBtn = t.closest('[data-publish-sched]');
-      if (pubSchedBtn) { const s = state.scheduledPosts.splice(Number(pubSchedBtn.dataset.publishSched), 1)[0]; closeModal(); if (s) createPost({ content: s.text }); return; }
+      if (pubSchedBtn) { const s = state.scheduledPosts.splice(Number(pubSchedBtn.dataset.publishSched), 1)[0]; saveExtras(); closeModal(); if (s) createPost({ content: s.text, image: s.image || null }); return; }
 
       const togglePoll = t.closest('[data-toggle-poll]');
       if (togglePoll) { ui.composePollOpen = !ui.composePollOpen; document.getElementById(`${togglePoll.dataset.togglePoll}PollWrap`)?.classList.toggle('hidden', !ui.composePollOpen); return; }
@@ -6241,6 +6265,8 @@ ${NEWS_SOURCES[src].hashtag}`;
         const modalRoot = document.getElementById('modalRoot');
         if (modalRoot && !modalRoot.classList.contains('hidden')) { closeModal(); return; }
         let closedMenu = false;
+        const gar = document.getElementById('globalAccountResults');
+        if (gar && !gar.classList.contains('hidden')) { gar.classList.add('hidden'); closedMenu = true; }
         const morePopup = document.getElementById('moreMenuPopup');
         if (morePopup && !morePopup.classList.contains('hidden')) { morePopup.classList.add('hidden'); closedMenu = true; }
         if (ui.openRetweetMenuId) { ui.openRetweetMenuId = null; closedMenu = true; }
@@ -6249,6 +6275,13 @@ ${NEWS_SOURCES[src].hashtag}`;
         if (ui.dmDrawerOpen) { ui.dmDrawerOpen = false; renderDmDrawer(); if (window.lucide) lucide.createIcons(); return; }
       }
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('#toggleDmDrawerBtn')) {
+        e.preventDefault();
+        ui.dmDrawerOpen = !ui.dmDrawerOpen;
+        renderDmDrawer();
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
       const tag = e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') {
         if ((e.key === 'Enter' && !e.isComposing) && e.target.id === 'dmInput') {
