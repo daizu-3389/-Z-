@@ -89,134 +89,6 @@
       background: linear-gradient(90deg, #fbbf24, #f43f5e) !important;
       box-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
     }
-    html.theme-ios26 {
-      --bg-primary: rgba(255, 255, 255, 0.36);
-      --bg-secondary: rgba(255, 255, 255, 0.44);
-      --bg-hover: rgba(255, 255, 255, 0.38);
-      --border-color: rgba(255, 255, 255, 0.68);
-      --text-primary: #0a1628;
-      --text-secondary: #374b66;
-      --thread-line: rgba(15, 23, 42, 0.22);
-    }
-    html.theme-ios26 body {
-      background-color: #d8eeff;
-      background-image:
-        radial-gradient(circle at 10% 12%, rgba(56, 189, 248, 0.56), transparent 40%),
-        radial-gradient(circle at 88% 15%, rgba(167, 139, 250, 0.46), transparent 44%),
-        radial-gradient(circle at 80% 82%, rgba(45, 212, 191, 0.42), transparent 46%),
-        radial-gradient(circle at 18% 84%, rgba(96, 165, 250, 0.48), transparent 44%),
-        linear-gradient(135deg, #dff2ff 0%, #ede9fe 48%, #cffafe 100%);
-      background-attachment: fixed;
-    }
-    html.theme-ios26 main {
-      background: transparent;
-      border-right-color: rgba(255, 255, 255, 0.35);
-    }
-    html.theme-ios26 header.sm\:flex {
-      background: linear-gradient(160deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.16));
-      backdrop-filter: blur(28px) saturate(190%);
-      -webkit-backdrop-filter: blur(28px) saturate(190%);
-      border-right-color: rgba(255, 255, 255, 0.52);
-    }
-    html.theme-ios26 #desktopNav [data-nav] {
-      border-radius: 9999px;
-      transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-    }
-    html.theme-ios26 #desktopNav [data-nav]:hover,
-    html.theme-ios26 #desktopNav [data-nav].font-extrabold {
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.30));
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.92), 0 6px 18px rgba(15, 45, 95, 0.08);
-    }
-    html.theme-ios26 .bg-card,
-    html.theme-ios26 #dmFloatingDrawer,
-    html.theme-ios26 .menu-pop,
-    html.theme-ios26 #modalRoot > div {
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.54), rgba(255, 255, 255, 0.26)) !important;
-      backdrop-filter: blur(34px) saturate(210%);
-      -webkit-backdrop-filter: blur(34px) saturate(210%);
-      border-color: rgba(255, 255, 255, 0.72) !important;
-      box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.92), inset 0 -1px 1px rgba(255, 255, 255, 0.35), 0 12px 32px rgba(15, 45, 95, 0.10);
-    }
-    html.theme-ios26 .bg-card {
-      border-radius: 24px;
-    }
-    html.theme-ios26 .bg-app {
-      background-color: rgba(255, 255, 255, 0.38);
-      backdrop-filter: blur(26px) saturate(190%);
-      -webkit-backdrop-filter: blur(26px) saturate(190%);
-    }
-    html.theme-ios26 .glass-header {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.34)) !important;
-      backdrop-filter: blur(36px) saturate(220%);
-      -webkit-backdrop-filter: blur(36px) saturate(220%);
-      border-color: rgba(255, 255, 255, 0.72);
-      box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.9), 0 6px 24px rgba(15, 45, 95, 0.08);
-    }
-    html.theme-ios26 main .sticky.top-0.glass-header {
-      border-radius: 0 0 24px 24px;
-    }
-    html.theme-ios26 article[data-post-card] {
-      margin: 10px 12px;
-      border-radius: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.72) !important;
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.24));
-      backdrop-filter: blur(30px) saturate(200%);
-      -webkit-backdrop-filter: blur(30px) saturate(200%);
-      box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.92), inset 0 -1px 1px rgba(255, 255, 255, 0.3), 0 8px 24px rgba(15, 45, 95, 0.08);
-      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease, box-shadow 0.2s ease;
-    }
-    html.theme-ios26 article[data-post-card]:hover {
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.34));
-      box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.96), 0 12px 30px rgba(15, 45, 95, 0.12);
-    }
-    html.theme-ios26 #mobileNav {
-      bottom: calc(0.65rem + env(safe-area-inset-bottom));
-      left: 0.85rem;
-      right: 0.85rem;
-      border-radius: 9999px;
-      padding: 0.4rem 0.75rem !important;
-      border: 1px solid rgba(255, 255, 255, 0.78) !important;
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.32)) !important;
-      backdrop-filter: blur(34px) saturate(220%);
-      -webkit-backdrop-filter: blur(34px) saturate(220%);
-      box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.95), 0 12px 32px rgba(15, 45, 95, 0.14);
-    }
-    html.theme-ios26 #mobileNav button {
-      border-radius: 9999px;
-      padding: 0.5rem 0.75rem;
-    }
-    html.theme-ios26 #mobileNav button.scale-105 {
-      background: rgba(255, 255, 255, 0.65);
-      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), 0 4px 12px rgba(14, 165, 233, 0.18);
-    }
-    html.theme-ios26 #mobileComposeBtn {
-      bottom: calc(5.5rem + env(safe-area-inset-bottom));
-    }
-    html.theme-ios26 #openComposeBtn,
-    html.theme-ios26 #mobileComposeBtn {
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.88), rgba(59, 130, 246, 0.86)) !important;
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.72);
-      box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.78), 0 10px 28px rgba(14, 165, 233, 0.34) !important;
-    }
-    html.theme-ios26 .tab-indicator {
-      background: linear-gradient(90deg, #0ea5e9, #6366f1) !important;
-      box-shadow: 0 0 12px rgba(14, 165, 233, 0.55);
-    }
-    @keyframes ios26Float {
-      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-      50% { transform: translate3d(20px, -24px, 0) scale(1.07); }
-    }
-    .ios26-orb {
-      position: absolute;
-      border-radius: 9999px;
-      filter: blur(42px);
-      animation: ios26Float 14s ease-in-out infinite;
-      will-change: transform;
-    }
     @keyframes xmasSleighFly {
       0% { transform: translate3d(-220px, 14px, 0) rotate(-2deg); opacity: 0; }
       7% { opacity: 0.9; }
@@ -284,57 +156,166 @@
       transform-origin: bottom center;
     }
 
-    /* Rich UI Animations */
+    /* Rich UI Animations & Cross-Device Optimization */
     @keyframes modalPopIn {
       0% { opacity: 0; transform: translateY(14px) scale(0.96); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
+    @keyframes modalSheetUp {
+      0% { opacity: 0; transform: translateY(36px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes lightboxZoomIn {
+      0% { opacity: 0; transform: scale(0.9); }
+      100% { opacity: 1; transform: scale(1); }
+    }
     @keyframes toastSlideUp {
-      0% { opacity: 0; transform: translateY(16px) scale(0.94); }
+      0% { opacity: 0; transform: translateY(18px) scale(0.92); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     @keyframes menuDropIn {
-      0% { opacity: 0; transform: translateY(-6px) scale(0.96); }
+      0% { opacity: 0; transform: translateY(-6px) scale(0.95); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     @keyframes tabBarIn {
-      0% { transform: translateX(-50%) scaleX(0.25); opacity: 0.4; }
+      0% { transform: translateX(-50%) scaleX(0.2); opacity: 0.35; }
       100% { transform: translateX(-50%) scaleX(1); opacity: 1; }
     }
     @keyframes badgePulse {
       0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.12); }
+      50% { transform: scale(1.14); }
+    }
+    @keyframes bellRing {
+      0%, 82%, 100% { transform: rotate(0deg); }
+      86% { transform: rotate(14deg); }
+      90% { transform: rotate(-12deg); }
+      94% { transform: rotate(8deg); }
+      98% { transform: rotate(-5deg); }
     }
     @keyframes drawerSlideIn {
       0% { transform: translateX(-100%); opacity: 0.6; }
       100% { transform: translateX(0); opacity: 1; }
     }
+    @keyframes viewFadeIn {
+      0% { opacity: 0; transform: translateY(8px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes postCardIn {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes dmBubbleIn {
+      0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes dmDrawerUp {
+      0% { opacity: 0; transform: translateY(14px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes navIconPop {
+      0% { transform: scale(0.86); }
+      60% { transform: scale(1.14); }
+      100% { transform: scale(1.05); }
+    }
+    @keyframes likeBurst {
+      0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45); }
+      100% { box-shadow: 0 0 0 12px rgba(244, 63, 94, 0); }
+    }
+    @keyframes shimmerSweep {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
     #modalRoot > div {
-      animation: modalPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: modalPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+      max-height: 90vh;
+      max-height: 90dvh;
+    }
+    @media (max-width: 639px) {
+      #modalRoot > div:not(.lightbox-wrap) {
+        animation: modalSheetUp 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+    }
+    .lightbox-wrap {
+      animation: lightboxZoomIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
     }
     #mobileDrawer:not(.hidden) > div:last-child {
       animation: drawerSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .toast-enter {
-      animation: toastSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: toastSlideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .menu-pop {
-      animation: menuDropIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: menuDropIn 0.17s cubic-bezier(0.16, 1, 0.3, 1);
+      transform-origin: top right;
     }
     .tab-indicator {
-      animation: tabBarIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: tabBarIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .badge-pulse {
-      animation: badgePulse 2s ease-in-out infinite;
+      animation: badgePulse 2.1s ease-in-out infinite;
+    }
+    .bell-ring {
+      animation: bellRing 4.5s ease-in-out infinite;
+      transform-origin: top center;
+    }
+    .view-enter {
+      animation: viewFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .view-enter article[data-post-card] {
+      animation: postCardIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .view-enter article[data-post-card]:nth-child(1) { animation-delay: 0.02s; }
+    .view-enter article[data-post-card]:nth-child(2) { animation-delay: 0.04s; }
+    .view-enter article[data-post-card]:nth-child(3) { animation-delay: 0.06s; }
+    .view-enter article[data-post-card]:nth-child(4) { animation-delay: 0.08s; }
+    .view-enter article[data-post-card]:nth-child(5) { animation-delay: 0.10s; }
+    .dm-bubble {
+      animation: dmBubbleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    #dmDrawerBody:not(.hidden) {
+      animation: dmDrawerUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .nav-active-pop {
+      animation: navIconPop 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .like-burst {
+      animation: likeBurst 0.42s ease-out;
+    }
+    .skeleton-line {
+      background: linear-gradient(90deg, var(--border-color) 25%, color-mix(in srgb, var(--border-color) 45%, var(--bg-primary)) 50%, var(--border-color) 75%);
+      background-size: 200% 100%;
+      animation: shimmerSweep 1.35s ease-in-out infinite;
+      border-radius: 9999px;
+    }
+    .trend-row, .suggest-row {
+      transition: background-color 0.16s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .trend-row:hover, .suggest-row:hover {
+        transform: translateX(3px);
+      }
+      #openComposeBtn:hover, #mobileComposeBtn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 26px rgba(29, 161, 242, 0.38);
+      }
+      #logoBtn:hover .z-brand-icon {
+        transform: rotate(-6deg) scale(1.06);
+      }
+    }
+    .z-brand-icon {
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     }
     article[data-post-card] {
-      transition: background-color 0.18s ease, box-shadow 0.18s ease;
+      transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
     }
     #openComposeBtn, #mobileComposeBtn {
       transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background-color 0.15s ease;
     }
-    #openComposeBtn:hover, #mobileComposeBtn:hover {
-      transform: translateY(-2px);
+    html {
+      scroll-behavior: smooth;
+      color-scheme: light;
+      -webkit-text-size-adjust: 100%;
     }
     body {
       background-color: var(--bg-primary);
@@ -342,9 +323,11 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
       font-size: 15px;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
       overflow-x: hidden;
       overscroll-behavior-y: contain;
       -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
     }
     .bg-app { background-color: var(--bg-primary); }
     .bg-card { background-color: var(--bg-secondary); }
@@ -355,8 +338,12 @@
     .border-app { border-color: var(--border-color); }
     .text-main { color: var(--text-primary); }
     .text-muted { color: var(--text-secondary); }
-    .hover-app:hover { background-color: var(--bg-hover); }
     .thread-line { background-color: var(--thread-line); }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media (hover: hover) and (pointer: fine) {
+      .hover-app:hover { background-color: var(--bg-hover); }
+    }
+    .hover-app:active { background-color: var(--bg-hover); }
     .glass-header {
       background-color: color-mix(in srgb, var(--bg-primary) 90%, transparent);
       backdrop-filter: blur(12px);
@@ -366,25 +353,27 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     @keyframes heartPop {
       0% { transform: scale(1); }
-      45% { transform: scale(1.38); }
+      40% { transform: scale(1.42); }
+      70% { transform: scale(0.92); }
       100% { transform: scale(1); }
     }
-    .heart-pop { animation: heartPop 0.28s ease-out; }
+    .heart-pop { animation: heartPop 0.34s cubic-bezier(0.16, 1, 0.3, 1); }
     .fs-sm { font-size: 14px; }
     .fs-md { font-size: 15px; }
     .fs-lg { font-size: 17px; }
-    html { scroll-behavior: smooth; color-scheme: light; }
     html.dark, html.theme-dim, html.theme-xmas { color-scheme: dark; }
     html:not(.z-ready) #app, html:not(.z-ready) #mobileNav, html:not(.z-ready) #mobileComposeBtn { visibility: hidden; }
     * { scrollbar-width: thin; scrollbar-color: var(--border-color) transparent; }
-    button, a, [role="button"] { transition: background-color .15s, color .15s, opacity .15s; }
-    button:active:not(:disabled) { transform: scale(.97); }
+    button, a, [role="button"] { transition: background-color .15s, color .15s, opacity .15s, transform .15s cubic-bezier(0.16, 1, 0.3, 1); }
+    button:active:not(:disabled) { transform: scale(.96); }
     :focus-visible { outline: 2px solid #1DA1F2; outline-offset: 2px; }
-    #mobileComposeBtn { bottom: calc(5.25rem + env(safe-area-inset-bottom)); right: calc(1rem + env(safe-area-inset-right)); }
+    .safe-top { padding-top: env(safe-area-inset-top); }
+    .safe-bottom { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+    .safe-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+    #mobileComposeBtn { bottom: calc(4.85rem + env(safe-area-inset-bottom)); right: calc(1rem + env(safe-area-inset-right)); }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
     @media (max-width: 639px) {
       input, textarea, select { font-size: 16px !important; }
-      .safe-bottom { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
     }
   </style>
   <script>setTimeout(function(){document.documentElement.classList.add('z-ready')},2500)</script>
@@ -548,15 +537,10 @@
       </svg>
     </div>
   </div>
-  <div id="ios26BgLayer" class="hidden fixed inset-0 pointer-events-none z-[1] overflow-hidden" aria-hidden="true">
-    <div class="ios26-orb w-80 h-80 bg-sky-300/45 -top-12 left-[8%]" style="animation-delay:0s"></div>
-    <div class="ios26-orb w-96 h-96 bg-violet-300/40 top-[18%] right-[6%]" style="animation-delay:-4s"></div>
-    <div class="ios26-orb w-72 h-72 bg-teal-300/40 bottom-[8%] left-[18%]" style="animation-delay:-8s"></div>
-    <div class="ios26-orb w-80 h-80 bg-blue-300/40 bottom-[-4%] right-[22%]" style="animation-delay:-11s"></div>
-  </div>
+
   <div id="app" class="relative z-10 max-w-[1265px] mx-auto flex justify-center min-h-dvh">
     <!-- Left Sidebar (Classic Twitter) -->
-    <header class="hidden sm:flex flex-col justify-between sticky top-0 h-dvh px-2 xl:px-3 py-2 w-[78px] xl:w-[275px] shrink-0 border-r border-app">
+    <header class="hidden sm:flex flex-col justify-between sticky top-0 h-dvh px-2 xl:px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] w-[76px] xl:w-[275px] shrink-0 border-r border-app">
       <div class="flex flex-col items-center xl:items-start gap-0.5">
         <button id="logoBtn" class="p-2.5 rounded-full hover:bg-[#1DA1F2]/10 transition mb-0.5 flex items-center gap-2.5" title="ホーム">
           <img alt="Z" class="z-brand-icon w-9 h-9 rounded-xl shadow-sm object-cover border border-app" />
@@ -604,12 +588,12 @@
     </header>
 
     <!-- Main Center Column -->
-    <main class="flex-1 max-w-[600px] min-w-0 border-r border-app pb-20 sm:pb-8 min-h-dvh">
+    <main class="flex-1 max-w-[600px] min-w-0 w-full border-r border-app pb-24 sm:pb-8 min-h-dvh overflow-x-clip">
       <div id="mainContent"></div>
     </main>
 
     <!-- Right Sidebar -->
-    <aside class="hidden lg:flex flex-col gap-2.5 w-[350px] shrink-0 px-6 py-2 sticky top-0 h-dvh overflow-y-auto">
+    <aside class="hidden lg:flex flex-col gap-2.5 lg:w-[310px] xl:w-[350px] shrink-0 lg:px-4 xl:px-6 py-2 sticky top-0 h-dvh overflow-y-auto">
       <div class="sticky top-0 pt-1 pb-1 bg-app z-10 shrink-0">
         <div class="relative flex items-center">
           <i data-lucide="search" class="w-4 h-4 text-muted absolute left-4 pointer-events-none"></i>
@@ -635,7 +619,6 @@
             <button data-theme="dim" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition">紺</button>
             <button data-theme="dark" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition">黒</button>
             <button data-theme="xmas" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition" title="クリスマス">🎄</button>
-            <button data-theme="ios26" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition" title="ガラス">ガラス</button>
           </div>
         </div>
         <div class="flex items-center justify-between text-xs">
@@ -665,7 +648,7 @@
   </div>
 
   <!-- Mobile Bottom Navigation -->
-  <nav id="mobileNav" class="sm:hidden fixed bottom-0 inset-x-0 glass-header border-t border-app flex items-center justify-around pt-2 safe-bottom z-30"></nav>
+  <nav id="mobileNav" class="sm:hidden fixed bottom-0 inset-x-0 glass-header border-t border-app flex items-center justify-around pt-1.5 safe-bottom safe-x z-30"></nav>
 
   <!-- Mobile Floating Compose Button -->
   <button id="mobileComposeBtn" class="sm:hidden fixed right-4 bottom-20 w-14 h-14 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white shadow-xl shadow-[#1DA1F2]/30 flex items-center justify-center z-30">
@@ -673,7 +656,7 @@
   </button>
 
   <!-- Classic Twitter Bottom-Right Floating DM Drawer -->
-  <div id="dmFloatingDrawer" class="hidden lg:flex flex-col fixed bottom-0 right-6 w-[340px] bg-app border border-b-0 border-app rounded-t-2xl shadow-2xl z-40 overflow-hidden">
+  <div id="dmFloatingDrawer" class="hidden lg:flex flex-col fixed bottom-0 lg:right-4 xl:right-6 lg:w-[296px] xl:w-[340px] bg-app border border-b-0 border-app rounded-t-2xl shadow-2xl z-40 overflow-hidden transition-all duration-200">
     <div id="toggleDmDrawerBtn" role="button" tabindex="0" class="px-4 py-3 flex items-center justify-between hover-app transition border-b border-app cursor-pointer select-none">
       <span class="font-extrabold text-[15px]">メッセージ</span>
       <div class="flex items-center gap-2 text-muted">
@@ -687,7 +670,7 @@
   </div>
 
   <!-- Modal Backdrop -->
-  <div id="modalRoot" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto"></div>
+  <div id="modalRoot" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"></div>
 
   <!-- Toast Notification -->
   <div id="toastContainer" class="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -1093,6 +1076,7 @@ exception when duplicate_object then null; end $$;`;
       '});',
     ].join('\n');
 
+    let lastViewKey = null;
     let ui = {
       activeTab: 'home',
       homeFeed: 'foryou',
@@ -1256,17 +1240,17 @@ exception when duplicate_object then null; end $$;`;
     }
 
     function applyTheme(theme) {
+      if (!['light', 'dim', 'dark', 'xmas'].includes(theme)) theme = 'light';
       state.theme = theme;
       const html = document.documentElement;
-      html.classList.remove('dark', 'theme-dim', 'theme-light', 'theme-xmas', 'theme-ios26');
+      html.classList.remove('dark', 'theme-dim', 'theme-light', 'theme-xmas');
       if (theme === 'dark') html.classList.add('dark');
       if (theme === 'dim') html.classList.add('dark', 'theme-dim');
       if (theme === 'light') html.classList.add('theme-light');
       if (theme === 'xmas') html.classList.add('dark', 'theme-xmas');
-      if (theme === 'ios26') html.classList.add('theme-ios26');
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) {
-        metaTheme.setAttribute('content', theme === 'xmas' ? '#0b1c17' : theme === 'ios26' ? '#bae6fd' : theme === 'dark' ? '#000000' : theme === 'dim' ? '#15202b' : '#1DA1F2');
+        metaTheme.setAttribute('content', theme === 'xmas' ? '#0b1c17' : theme === 'dark' ? '#000000' : theme === 'dim' ? '#15202b' : '#1DA1F2');
       }
       const snowLayer = document.getElementById('xmasSnowLayer');
       if (snowLayer) {
@@ -1276,15 +1260,14 @@ exception when duplicate_object then null; end $$;`;
       document.getElementById('xmasGarland')?.classList.toggle('hidden', theme !== 'xmas');
       document.getElementById('xmasSceneLayer')?.classList.toggle('hidden', theme !== 'xmas');
       document.getElementById('xmasSleighLayer')?.classList.toggle('hidden', theme !== 'xmas');
-      document.getElementById('ios26BgLayer')?.classList.toggle('hidden', theme !== 'ios26');
       const logoBadge = document.getElementById('xmasLogoBadge');
       if (logoBadge) logoBadge.classList.toggle('hidden', theme !== 'xmas');
       document.querySelectorAll('.theme-btn').forEach(btn => {
         const active = btn.dataset.theme === theme;
-        const activeCls = theme === 'xmas' ? 'bg-rose-600 text-white' : theme === 'ios26' ? 'bg-[#0ea5e9] text-white shadow-sm' : 'bg-[#1DA1F2] text-white';
+        const activeCls = theme === 'xmas' ? 'bg-rose-600 text-white' : 'bg-[#1DA1F2] text-white';
         const isModalGrid = btn.closest('.grid');
         btn.className = isModalGrid
-          ? `theme-btn py-1.5 rounded-full border text-xs font-bold transition ${active ? (theme === 'xmas' ? 'border-rose-500 bg-rose-600 text-white' : theme === 'ios26' ? 'border-[#0ea5e9] bg-[#0ea5e9] text-white' : 'border-[#1DA1F2] bg-[#1DA1F2] text-white') : 'border-app text-muted hover:text-main'}`
+          ? `theme-btn py-1.5 rounded-full border text-xs font-bold transition ${active ? (theme === 'xmas' ? 'border-rose-500 bg-rose-600 text-white' : 'border-[#1DA1F2] bg-[#1DA1F2] text-white') : 'border-app text-muted hover:text-main'}`
           : `theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition ${active ? activeCls : 'text-muted hover:text-main'}`;
       });
       const favBtn = document.getElementById('toggleFavModeBtn');
@@ -3360,7 +3343,7 @@ exception when duplicate_object then null; end $$;`;
             <button data-news-cat="${c.id}" class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${ui.newsCategory === c.id ? 'bg-[#1DA1F2] text-white' : 'bg-app border border-app hover:border-[#1DA1F2]'}">${c.label}</button>
           `).join('')}
         </div>
-        ${ui.newsLoading && !items.length ? `<div class="p-10 text-center text-sm text-muted">${srcCfg.name}を読み込み中... 📰</div>` : ''}
+        ${ui.newsLoading && !items.length ? `<div class="divide-y divide-[var(--border-color)]">${[1,2,3,4,5].map(() => '<div class="px-4 py-4 flex gap-3"><div class="flex-1 space-y-2.5"><div class="skeleton-line h-3 w-24"></div><div class="skeleton-line h-4 w-5/6"></div><div class="skeleton-line h-3 w-3/5"></div></div><div class="skeleton-line w-16 h-16 !rounded-xl shrink-0"></div></div>').join('')}</div>` : ''}
         ${ui.newsError && !items.length ? `
           <div class="p-8 text-center flex flex-col items-center gap-3">
             <p class="text-sm text-muted">${escapeHtml(ui.newsError)}</p>
@@ -3421,7 +3404,7 @@ exception when duplicate_object then null; end $$;`;
           <span>${escapeHtml(entry?.source || srcCfg.trendName)}</span>
           <a href="${srcCfg.trendHomeUrl}" target="_blank" rel="noopener noreferrer" class="text-[#1DA1F2] font-bold hover:underline">${srcCfg.name}で見る ↗</a>
         </div>
-        ${ui.trendsLoading && !items.length ? `<div class="p-10 text-center text-sm text-muted">${srcCfg.trendName}を取得中... 🔥</div>` : ''}
+        ${ui.trendsLoading && !items.length ? `<div class="divide-y divide-[var(--border-color)]">${[1,2,3,4,5].map(() => '<div class="px-4 py-3.5 flex items-center gap-3"><div class="skeleton-line w-6 h-6 shrink-0"></div><div class="flex-1 space-y-2"><div class="skeleton-line h-4 w-1/2"></div><div class="skeleton-line h-3 w-1/3"></div></div></div>').join('')}</div>` : ''}
         ${ui.trendsError && !items.length ? `
           <div class="p-8 text-center flex flex-col items-center gap-3">
             <p class="text-sm text-muted">${escapeHtml(ui.trendsError)}</p>
@@ -3569,7 +3552,7 @@ exception when duplicate_object then null; end $$;`;
               ${pollHtml}
               ${quoteHtml}
 
-              <div class="mt-3 flex items-center justify-between max-w-md text-muted text-xs relative">
+              <div class="mt-3 flex items-center justify-between max-w-md w-full text-muted text-xs relative tabular-nums">
                 <button data-reply-post="${post.id}" class="flex items-center gap-1.5 group hover:text-[#1DA1F2] transition">
                   <span class="p-1.5 rounded-full group-hover:bg-[#1DA1F2]/10 transition-transform duration-200 group-hover:scale-110"><i data-lucide="message-circle" class="w-4 h-4"></i></span>
                   <span>${replyCount || ''}</span>
@@ -3594,7 +3577,7 @@ exception when duplicate_object then null; end $$;`;
 
                 <div class="flex items-center gap-0.5">
                   <button data-like-post="${post.id}" class="flex items-center group ${isLiked ? favActiveColor : favHoverColor} transition" title="${state.useStarFav ? 'お気に入り' : 'いいね'}">
-                    <span class="p-1.5 rounded-full ${favHoverBg} transition-transform duration-200 group-hover:scale-110 ${isLiked ? 'heart-pop' : ''}"><i data-lucide="${favIconName}" class="w-4 h-4 ${isLiked ? 'fill-current' : ''}"></i></span>
+                    <span class="p-1.5 rounded-full ${favHoverBg} transition-transform duration-200 group-hover:scale-110 ${isLiked ? 'heart-pop like-burst' : ''}"><i data-lucide="${favIconName}" class="w-4 h-4 ${isLiked ? 'fill-current' : ''}"></i></span>
                   </button>
                   ${likes.length ? `<button data-show-users="likes:${post.id}" class="px-1 py-0.5 rounded hover:underline ${isLiked ? favActiveColor : 'text-muted hover:text-main'} transition" title="いいねした人を見る">${likes.length}</button>` : ''}
                 </div>
@@ -3748,7 +3731,7 @@ exception when duplicate_object then null; end $$;`;
           const quoteCount = Object.values(state.quoteMap).filter(qid => qid === post.id).length;
 
           container.innerHTML = `
-            <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3 flex items-center gap-4">
+            <div class="sticky top-0 z-20 glass-header border-b border-app safe-top px-4 py-3 flex items-center gap-4">
               <button id="backFromDetailBtn" class="p-2 rounded-full hover-app transition"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
               <h2 class="text-xl font-extrabold">スレッド</h2>
             </div>
@@ -3791,7 +3774,7 @@ exception when duplicate_object then null; end $$;`;
         ui.renderedPostIds = visiblePosts.map(p => p.id);
 
         container.innerHTML = `
-          <div class="sticky top-0 z-20 glass-header border-b border-app">
+          <div class="sticky top-0 z-20 glass-header border-b border-app safe-top">
             <div class="flex items-center justify-between px-3 sm:px-4 py-2.5 sm:py-3">
               <div class="flex items-center gap-2.5">
                 <button id="mobileDrawerBtn" class="sm:hidden p-1 rounded-full hover-app">${renderAvatar(me, 'w-8 h-8 text-xs')}</button>
@@ -3839,7 +3822,7 @@ exception when duplicate_object then null; end $$;`;
           ? (ui.newsCache[`${nSrc}_${ui.newsCategory}`]?.fetchedAt || 0)
           : (ui.trendsCache[tSrc]?.fetchedAt || ui.trendsFetchedAt || 0);
         container.innerHTML = `
-          <div class="sticky top-0 z-20 glass-header border-b border-app">
+          <div class="sticky top-0 z-20 glass-header border-b border-app safe-top">
             <div class="px-4 py-3 flex items-center justify-between">
               <div>
                 <h2 class="text-xl font-extrabold">ニュース &amp; 最近の話題</h2>
@@ -3876,7 +3859,7 @@ exception when duplicate_object then null; end $$;`;
         ui.renderedPostIds = visibleExp.map(p => p.id);
 
         container.innerHTML = `
-          <div class="sticky top-0 z-20 glass-header border-b border-app">
+          <div class="sticky top-0 z-20 glass-header border-b border-app safe-top">
             <div class="px-4 py-3">
               <div class="relative flex items-center">
                 <i data-lucide="search" class="w-4 h-4 text-muted absolute left-4"></i>
@@ -3921,7 +3904,7 @@ exception when duplicate_object then null; end $$;`;
           ? state.notifications.filter(n => n.type === 'reply' || n.type === 'mention')
           : state.notifications;
         container.innerHTML = `
-          <div class="sticky top-0 z-20 glass-header border-b border-app">
+          <div class="sticky top-0 z-20 glass-header border-b border-app safe-top">
             <div class="px-4 py-3.5"><h2 class="text-xl font-extrabold">通知</h2></div>
             <div class="grid grid-cols-2 text-sm font-bold border-t border-app">
               <button data-notif-filter="all" class="py-3 hover-app relative ${ui.notifFilter === 'all' ? 'text-main' : 'text-muted'}">すべて${ui.notifFilter === 'all' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2] tab-indicator"></span>' : ''}</button>
@@ -3970,7 +3953,7 @@ exception when duplicate_object then null; end $$;`;
         const activePartner = others.find(u => u.id === ui.activeDmUserId) || others[0];
         if (!activePartner) {
           container.innerHTML = `
-            <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5 flex items-center justify-between gap-2">
+            <div class="sticky top-0 z-20 glass-header border-b border-app safe-top px-4 py-3.5 flex items-center justify-between gap-2">
               <h2 class="text-xl font-extrabold">メッセージ</h2>
               <button data-open-new-dm="1" class="px-3 py-1.5 rounded-full bg-[#1DA1F2] text-white text-xs font-bold flex items-center gap-1.5 hover:bg-[#1A91DA] transition">
                 <i data-lucide="mail-plus" class="w-3.5 h-3.5"></i><span>新しいメッセージ</span>
@@ -3982,8 +3965,8 @@ exception when duplicate_object then null; end $$;`;
         }
         const msgs = state.dms[activePartner.id] || [];
         container.innerHTML = `
-          <div class="flex flex-col h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom))] sm:h-dvh">
-            <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex flex-col h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] sm:h-dvh">
+            <div class="sticky top-0 z-20 glass-header border-b border-app safe-top px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
               <h2 class="text-xl font-extrabold">メッセージ</h2>
               <div class="flex items-center gap-2">
                 ${activePartner.id === AI_BOT_ID ? `
@@ -4008,7 +3991,7 @@ exception when duplicate_object then null; end $$;`;
               ${msgs.length ? msgs.map(m => {
                 const mine = m.senderId === (state.me?.id || 'guest');
                 return `
-                  <div class="flex flex-col ${mine ? 'items-end' : 'items-start'}">
+                  <div class="dm-bubble flex flex-col ${mine ? 'items-end' : 'items-start'}">
                     <div class="max-w-[82%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed overflow-anywhere whitespace-pre-wrap ${mine ? 'bg-[#1DA1F2] text-white rounded-br-sm' : 'bg-card border border-app rounded-bl-sm'}">${escapeHtml(m.text)}</div>
                     <span class="text-[11px] text-muted mt-1">${formatTimeAgo(m.createdAt)}前</span>
                   </div>
@@ -4016,7 +3999,7 @@ exception when duplicate_object then null; end $$;`;
               }).join('') : `<div class="text-center text-sm text-muted py-12">${activePartner.id === AI_BOT_ID ? 'ゼットくんに話しかけてみよう！雑談・質問・計算・しりとり何でもOK 🤖' : 'まだメッセージがありません。最初のメッセージを送ってみよう！'}</div>`}
               ${ui.aiTyping && activePartner.id === AI_BOT_ID ? '<div class="flex items-start"><div class="px-4 py-2 rounded-2xl rounded-bl-sm bg-card border border-app text-xs text-muted animate-pulse">ゼットくんが考え中...</div></div>' : ''}
             </div>
-            <div class="p-3 border-t border-app flex items-center gap-2 bg-app shrink-0">
+            <div class="p-3 border-t border-app flex items-center gap-2 bg-app shrink-0 safe-x">
               <input id="dmInput" type="text" placeholder="@${escapeHtml(activePartner.handle)} に新しいメッセージを作成" class="flex-1 min-w-0 bg-card border border-app focus:border-[#1DA1F2] rounded-full px-4 py-2.5 text-sm outline-none" />
               <button id="sendDmBtn" data-dm-target="${activePartner.id}" ${(ui.dmSending || (ui.aiTyping && activePartner.id === AI_BOT_ID)) ? 'disabled' : ''} class="px-4 py-2.5 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] disabled:opacity-50 text-white text-sm font-bold shrink-0 transition">送信</button>
             </div>
@@ -4029,7 +4012,7 @@ exception when duplicate_object then null; end $$;`;
         const savedPosts = state.posts.filter(p => state.bookmarks.includes(p.id));
         ui.renderedPostIds = savedPosts.map(p => p.id);
         container.innerHTML = `
-          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5 flex items-center justify-between">
+          <div class="sticky top-0 z-20 glass-header border-b border-app safe-top px-4 py-3.5 flex items-center justify-between">
             <div class="flex items-center gap-3">
               <button id="backHomeBtn" class="sm:hidden p-1.5 rounded-full hover-app"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
               <div>
@@ -4050,7 +4033,7 @@ exception when duplicate_object then null; end $$;`;
           const listPosts = state.posts.filter(p => activeList.memberIds.includes(p.user_id));
           ui.renderedPostIds = listPosts.map(p => p.id);
           container.innerHTML = `
-            <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3 flex items-center justify-between gap-2">
+            <div class="sticky top-0 z-20 glass-header border-b border-app safe-top px-4 py-3 flex items-center justify-between gap-2">
               <div class="flex items-center gap-3 min-w-0">
                 <button id="backToListsBtn" class="p-2 rounded-full hover-app"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
                 <div class="min-w-0">
@@ -4068,7 +4051,7 @@ exception when duplicate_object then null; end $$;`;
           return;
         }
         container.innerHTML = `
-          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-3.5 flex items-center justify-between">
+          <div class="sticky top-0 z-20 glass-header border-b border-app safe-top px-4 py-3.5 flex items-center justify-between">
             <div class="flex items-center gap-3">
               <button id="backHomeBtn" class="sm:hidden p-1.5 rounded-full hover-app"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
               <h2 class="text-xl font-extrabold">リスト</h2>
@@ -4108,7 +4091,7 @@ exception when duplicate_object then null; end $$;`;
         const followersCount = state.schemaReady.follows ? (state.followersMap[user.id]?.length || 0) : (isFollowing ? 1 : 0);
 
         container.innerHTML = `
-          <div class="sticky top-0 z-20 glass-header border-b border-app px-4 py-2.5 flex items-center gap-4">
+          <div class="sticky top-0 z-20 glass-header border-b border-app safe-top px-4 py-2.5 flex items-center gap-4">
             <button id="backHomeBtn" class="p-2 rounded-full hover-app"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
             <div>
               <h2 class="text-lg font-extrabold flex items-center gap-1.5">${escapeHtml(user.name)} ${verifiedBadge(user)}</h2>
@@ -4175,7 +4158,7 @@ exception when duplicate_object then null; end $$;`;
         return `
           <button data-nav="${item.id}" class="group flex items-center justify-center xl:justify-start gap-4 px-3.5 py-2.5 rounded-full hover-app transition-all duration-150 hover:translate-x-1 w-full ${active ? 'font-extrabold text-[#1DA1F2]' : 'font-bold text-main'}">
             <div class="relative">
-              <i data-lucide="${item.icon}" class="w-6 h-6 transition-transform duration-150 group-hover:scale-110"></i>
+              <i data-lucide="${item.icon}" class="w-6 h-6 transition-transform duration-150 group-hover:scale-110 ${item.id === 'notifications' && item.badge ? 'bell-ring' : ''}"></i>
               ${item.badge ? `<span class="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1DA1F2] text-white text-[10px] font-bold flex items-center justify-center badge-pulse">${item.badge}</span>` : ''}
             </div>
             <span class="hidden xl:inline text-[18px]">${item.label}</span>
@@ -4185,7 +4168,7 @@ exception when duplicate_object then null; end $$;`;
 
       document.getElementById('mobileNav').innerHTML = ['home','explore','news','notifications','messages'].map(id => navItems.find(n => n.id === id)).filter(Boolean).map(item => {
         const active = ui.activeTab === item.id;
-        return `<button data-nav="${item.id}" class="relative p-2 transition-transform duration-150 active:scale-90 ${active ? 'text-[#1DA1F2] scale-105' : 'text-muted hover:text-main'}"><i data-lucide="${item.icon}" class="w-6 h-6"></i>${item.badge ? `<span class="badge-pulse absolute top-1 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#1DA1F2] text-white text-[9px] font-bold flex items-center justify-center">${item.badge}</span>` : ''}</button>`;
+        return `<button data-nav="${item.id}" class="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full transition-transform duration-150 active:scale-90 ${active ? 'text-[#1DA1F2] nav-active-pop' : 'text-muted hover:text-main'}"><i data-lucide="${item.icon}" class="w-6 h-6 ${item.id === 'notifications' && item.badge ? 'bell-ring' : ''}"></i>${item.badge ? `<span class="badge-pulse absolute top-1.5 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#1DA1F2] text-white text-[9px] font-bold flex items-center justify-center">${item.badge}</span>` : ''}</button>`;
       }).join('');
 
       const mobileComposeBtn = document.getElementById('mobileComposeBtn');
@@ -4220,7 +4203,7 @@ exception when duplicate_object then null; end $$;`;
         </div>
       ` + (yahooTop.length
         ? yahooTop.map(tr => `
-          <div class="px-4 py-2 hover-app transition flex items-center justify-between gap-2">
+          <div class="trend-row px-4 py-2 hover-app flex items-center justify-between gap-2">
             <a href="${escapeHtml(safeHttpUrl(tr.url))}" target="_blank" rel="noopener noreferrer" class="min-w-0 flex-1 block">
               <div class="text-[11px] text-muted">${tr.rank} · ${tSrcCfg.trendName}</div>
               <div class="font-bold text-sm mt-0.5 truncate hover:text-[#1DA1F2]">${escapeHtml(tr.word)}</div>
@@ -4243,7 +4226,7 @@ exception when duplicate_object then null; end $$;`;
         ? suggestions.map(u => {
           const following = state.followingIds.includes(u.id);
           return `
-            <div class="px-4 py-2.5 flex items-center justify-between gap-2 hover-app transition">
+            <div class="suggest-row px-4 py-2.5 flex items-center justify-between gap-2 hover-app">
               <button data-open-profile="${u.id}" class="flex items-center gap-2.5 min-w-0 text-left">
                 ${renderAvatar(u, 'w-10 h-10 text-sm')}
                 <div class="min-w-0">
@@ -4282,7 +4265,7 @@ exception when duplicate_object then null; end $$;`;
     function openNewDmModal() {
       const candidates = Object.values(state.users).filter(u => u.id !== state.me?.id);
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold text-base">新しいメッセージ</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4392,7 +4375,7 @@ exception when duplicate_object then null; end $$;`;
         const isZMail = (state.me.email || '').endsWith(Z_VIRTUAL_DOMAIN);
         const pwLock = getPasswordChangeLockInfo();
         openModal(`
-          <div class="w-full max-w-sm bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+          <div class="w-full max-w-sm bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
             <div class="px-4 py-3 border-b border-app flex items-center justify-between">
               <span class="font-extrabold">アカウント</span>
               <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4433,7 +4416,7 @@ exception when duplicate_object then null; end $$;`;
 
       const isZ = ui.authInputMode !== 'email';
       openModal(`
-        <div class="w-full max-w-sm bg-app border border-app rounded-2xl shadow-2xl mt-12 overflow-hidden">
+        <div class="w-full max-w-sm bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-12 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold text-[#1DA1F2]">Z にログイン / 新規登録</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4471,7 +4454,7 @@ exception when duplicate_object then null; end $$;`;
 
     function openComposeModal({ quotePostId = null } = {}) {
       openModal(`
-        <div class="w-full max-w-lg bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+        <div class="w-full max-w-lg bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
             <span class="text-sm font-bold">${quotePostId ? '引用リツイート' : '新しいツイート'}</span>
@@ -4493,7 +4476,7 @@ exception when duplicate_object then null; end $$;`;
       draftEditHeader = me.headerUrl || null;
       draftEditColor = me.color || '#1DA1F2';
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-6 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-6 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <div class="flex items-center gap-3">
               <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4577,7 +4560,7 @@ exception when duplicate_object then null; end $$;`;
 
     function openSettingsModal() {
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-8 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-8 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold">設定とプライバシー</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4585,12 +4568,11 @@ exception when duplicate_object then null; end $$;`;
           <div class="p-4 flex flex-col gap-4 max-h-[70vh] overflow-y-auto text-sm">
             <div>
               <div class="font-bold text-xs text-muted mb-2">テーマ（外観）</div>
-              <div class="grid grid-cols-5 gap-1.5">
+              <div class="grid grid-cols-4 gap-2">
                 <button data-theme="light" class="theme-btn py-1.5 rounded-full border border-app text-xs font-bold">白</button>
                 <button data-theme="dim" class="theme-btn py-1.5 rounded-full border border-app text-xs font-bold">紺</button>
                 <button data-theme="dark" class="theme-btn py-1.5 rounded-full border border-app text-xs font-bold">黒</button>
                 <button data-theme="xmas" class="theme-btn py-1.5 rounded-full border border-app text-xs font-bold">🎄聖夜</button>
-                <button data-theme="ios26" class="theme-btn py-1.5 rounded-full border border-app text-xs font-bold">ガラス</button>
               </div>
             </div>
             <div>
@@ -4647,7 +4629,7 @@ exception when duplicate_object then null; end $$;`;
     function openShortcutsModal() {
       const items = [['N','新しいツイート'],['/', '検索へ移動'],['J','次のツイート'],['K','前のツイート'],['L','いいね / お気に入り'],['R','返信'],['?','ショートカット一覧']];
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold">キーボードショートカット</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4661,7 +4643,7 @@ exception when duplicate_object then null; end $$;`;
 
     function openDraftsAndScheduledModal() {
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold">下書き &amp; 予約ツイート</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4678,7 +4660,7 @@ exception when duplicate_object then null; end $$;`;
 
     function openTopicsModal() {
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold">トピック</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4706,7 +4688,7 @@ exception when duplicate_object then null; end $$;`;
 
     function openCreateListModal() {
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold">新しいリストを作成</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4725,7 +4707,7 @@ exception when duplicate_object then null; end $$;`;
       if (!list) return;
       const allUsers = Object.values(state.users);
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold">「${escapeHtml(list.name)}」のメンバー</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4758,7 +4740,7 @@ exception when duplicate_object then null; end $$;`;
         : (state.schemaReady.follows ? (state.followingMap[targetId] || []) : (targetId === state.me?.id ? state.followingIds : []));
       const title = kind === 'followers' ? 'フォロワー' : 'フォロー中';
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold">${title}</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4791,7 +4773,7 @@ exception when duplicate_object then null; end $$;`;
       const ids = [...new Set(kind === 'likes' ? (p?.likes || []).map(l => l.user_id).filter(Boolean) : (state.reposts[id] || []))];
       const title = kind === 'likes' ? (state.useStarFav ? 'お気に入りしたユーザー' : 'いいねしたユーザー') : 'リツイートしたユーザー';
       openModal(`
-        <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
+        <div class="w-full max-w-md bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
             <span class="font-extrabold">${title} (${ids.length})</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -4873,9 +4855,20 @@ exception when duplicate_object then null; end $$;`;
         if (el && el.value) savedDrafts[id] = el.value;
       });
 
+      const viewKey = `${ui.activeTab}|${ui.homeFeed}|${ui.exploreFilter}|${ui.newsTab}|${ui.activePostId || ''}|${ui.profileUserId || ''}|${ui.profileTab}|${ui.activeListId || ''}`;
+      const viewChanged = viewKey !== lastViewKey;
+      lastViewKey = viewKey;
       applyTheme(state.theme);
       renderNavigationAndSidebars();
       renderMainView();
+      if (viewChanged) {
+        const mc = document.getElementById('mainContent');
+        if (mc) {
+          mc.classList.remove('view-enter');
+          void mc.offsetWidth;
+          mc.classList.add('view-enter');
+        }
+      }
       wireComposer('main');
       wireComposer('reply');
       renderDmDrawer();
@@ -5231,7 +5224,7 @@ ${NEWS_SOURCES[src].hashtag}`;
       if (t.closest('#mobileDrawerBtn')) {
         const me = getMeObj();
         openModal(`
-          <div class="w-full max-w-sm bg-app border border-app rounded-2xl shadow-2xl mt-4 overflow-hidden">
+          <div class="w-full max-w-sm bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-4 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
             <div class="px-4 py-3 border-b border-app flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 ${renderAvatar(me, 'w-9 h-9 text-sm')}
@@ -5259,7 +5252,6 @@ ${NEWS_SOURCES[src].hashtag}`;
                   <button data-theme="dim" class="theme-btn px-2.5 py-1 rounded-full text-xs border border-app">紺</button>
                   <button data-theme="dark" class="theme-btn px-2.5 py-1 rounded-full text-xs border border-app">黒</button>
                   <button data-theme="xmas" class="theme-btn px-2.5 py-1 rounded-full text-xs border border-app">🎄聖夜</button>
-                  <button data-theme="ios26" class="theme-btn px-2.5 py-1 rounded-full text-xs border border-app">ガラス</button>
                 </div>
               </div>
               <button id="mobAuthBtn" class="w-full px-4 py-3 text-left text-[#1DA1F2] hover-app flex items-center gap-3"><i data-lucide="log-in" class="w-5 h-5"></i><span>${state.me ? 'アカウント / ログアウト' : 'ログイン / 新規登録'}</span></button>
@@ -5525,7 +5517,7 @@ ${NEWS_SOURCES[src].hashtag}`;
       if (reportBtn) { ui.openPostMoreId = null; showToast('ツイートを報告しました'); renderMainView(); return; }
 
       const lbImg = t.closest('[data-lightbox-img]');
-      if (lbImg) { openModal(`<div class="relative max-w-3xl w-full mt-8 flex justify-center"><img src="${escapeHtml(safeImgUrl(lbImg.dataset.lightboxImg))}" class="max-h-[85vh] rounded-2xl shadow-2xl" /><button data-close-modal="1" class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 text-white flex items-center justify-center"><i data-lucide="x" class="w-5 h-5"></i></button></div>`); return; }
+      if (lbImg) { openModal(`<div class="lightbox-wrap relative max-w-3xl w-full my-auto p-3 flex justify-center"><img src="${escapeHtml(safeImgUrl(lbImg.dataset.lightboxImg))}" class="max-h-[85vh] rounded-2xl shadow-2xl" /><button data-close-modal="1" class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 text-white flex items-center justify-center"><i data-lucide="x" class="w-5 h-5"></i></button></div>`); return; }
 
       const likeBtn = t.closest('[data-like-post]');
       if (likeBtn) { toggleLike(likeBtn.dataset.likePost); return; }
