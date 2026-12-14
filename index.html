@@ -790,6 +790,7 @@
           lists: state.lists,
           topics: state.topics,
           dms: state.dms,
+          dmReadAtByPartner: state.dmReadAtByPartner,
           groupChats: state.groupChats,
           notifyUserIds: state.notifyUserIds,
           drafts: state.drafts,
@@ -835,6 +836,7 @@
         { id: 't_3', name: '#雑談', category: 'ライフスタイル', followed: false },
       ],
       dms: saved.dms || {},
+      dmReadAtByPartner: saved.dmReadAtByPartner && typeof saved.dmReadAtByPartner === 'object' ? saved.dmReadAtByPartner : {},
       groupChats: Array.isArray(saved.groupChats) ? saved.groupChats : [],
       notifyUserIds: Array.isArray(saved.notifyUserIds) ? saved.notifyUserIds : [],
       drafts: saved.drafts || [],
@@ -1174,6 +1176,8 @@ exception when duplicate_object then null; end $$;`;
       authMsg: '',
       aiTyping: false,
       dmSending: false,
+      dmTyping: {}, // { [partnerId]: expiresAt }
+      groupTyping: {}, // { [groupId]: { [userId]: { name, expiresAt } } }
       postSending: false,
       notifSeenAt: loadNotifSeenAt(),
       edgeAiStatus: 'unknown', // 'unknown' | 'ready' | 'unavailable'
@@ -2742,6 +2746,134 @@ exception when duplicate_object then null; end $$;`;
       loadPosts();
     });
 
+    const chatLiveChannel = sb.channel('z-chat-live', { config: { broadcast: { self: false } } });
+    function broadcastChatEvent(event, payload) {
+      try { chatLiveChannel.send({ type: 'broadcast', event, payload }); } catch (e) {}
+    }
+    function markDmAsRead(partnerId) {
+      if (!state.me || !partnerId || isAiUserId(partnerId)) return;
+      const msgs = state.dms[partnerId] || [];
+      const latestPartnerMsg = [...msgs].reverse().find(m => m.senderId === partnerId);
+      if (!latestPartnerMsg) return;
+      const ts = Number(latestPartnerMsg.createdAt) || Date.now();
+      if ((ui._sentDmReadAt?.[partnerId] || 0) >= ts) return;
+      if (!ui._sentDmReadAt) ui._sentDmReadAt = {};
+      ui._sentDmReadAt[partnerId] = ts;
+      broadcastChatEvent('dm_read', { readerId: state.me.id, targetId: partnerId, readAt: ts });
+    }
+    function markGroupAsRead(groupId) {
+      if (!state.me || !groupId) return;
+      const gc = state.groupChats.find(g => g.id === groupId);
+      if (!gc || !Array.isArray(gc.messages)) return;
+      let changed = false;
+      let maxTs = 0;
+      for (const m of gc.messages) {
+        if (m.senderId !== state.me.id) {
+          if (!Array.isArray(m.readBy)) m.readBy = [];
+          if (!m.readBy.includes(state.me.id)) {
+            m.readBy.push(state.me.id);
+            changed = true;
+          }
+          maxTs = Math.max(maxTs, Number(m.createdAt) || 0);
+        }
+      }
+      if (changed) saveExtras();
+      if (maxTs && (ui._sentGroupReadAt?.[groupId] || 0) < maxTs) {
+        if (!ui._sentGroupReadAt) ui._sentGroupReadAt = {};
+        ui._sentGroupReadAt[groupId] = maxTs;
+        broadcastChatEvent('group_read', { groupId, readerId: state.me.id, upToTs: maxTs });
+      }
+    }
+    function getTypingIndicatorHtml(isGroup, activeGroup, activePartner) {
+      const now = Date.now();
+      if (isGroup && activeGroup) {
+        const map = ui.groupTyping[activeGroup.id] || {};
+        const names = [];
+        for (const [uid, info] of Object.entries(map)) {
+          if (uid !== state.me?.id && info && info.expiresAt > now) {
+            names.push(info.name || getUserObj(uid).name);
+          }
+        }
+        if (ui.aiTyping && activeGroup.memberIds.includes(AI_BOT_ID) && !names.includes(AI_BOT_USER.name)) {
+          names.push(AI_BOT_USER.name);
+        }
+        if (!names.length) return '';
+        const label = names.length === 1 ? `${names[0]}が送信中...` : `${names.slice(0, 2).join('、')}${names.length > 2 ? `ほか${names.length - 2}人` : ''}が送信中...`;
+        return `<div class="flex items-start"><div class="px-4 py-2 rounded-2xl rounded-bl-sm bg-card border border-app text-xs text-muted animate-pulse flex items-center gap-1.5"><span class="inline-block w-1.5 h-1.5 rounded-full bg-[#1DA1F2]"></span><span>${escapeHtml(label)}</span></div></div>`;
+      }
+      if (!isGroup && activePartner) {
+        const partnerTyping = (activePartner.id === AI_BOT_ID && ui.aiTyping) || ((ui.dmTyping[activePartner.id] || 0) > now);
+        if (!partnerTyping) return '';
+        return `<div class="flex items-start"><div class="px-4 py-2 rounded-2xl rounded-bl-sm bg-card border border-app text-xs text-muted animate-pulse flex items-center gap-1.5"><span class="inline-block w-1.5 h-1.5 rounded-full bg-[#1DA1F2]"></span><span>送信中...</span></div></div>`;
+      }
+      return '';
+    }
+    function updateChatTypingUI() {
+      const el = document.getElementById('chatTypingIndicator');
+      if (!el || ui.activeTab !== 'messages') return;
+      const groups = state.groupChats || [];
+      const activeGroup = ui.activeGroupId ? groups.find(g => g.id === ui.activeGroupId) : null;
+      const others = getDmPartners({ includeActive: true });
+      const activePartner = !activeGroup ? (others.find(u => u.id === ui.activeDmUserId) || others[0]) : null;
+      el.innerHTML = getTypingIndicatorHtml(!!activeGroup, activeGroup, activePartner);
+      const dmBox = document.getElementById('dmMessagesScroll');
+      if (dmBox && el.innerHTML) dmBox.scrollTop = dmBox.scrollHeight;
+    }
+
+    chatLiveChannel
+      .on('broadcast', { event: 'dm_typing' }, ({ payload }) => {
+        if (!state.me || !payload || payload.targetId !== state.me.id || !payload.senderId) return;
+        ui.dmTyping[payload.senderId] = payload.active ? (Date.now() + 3400) : 0;
+        updateChatTypingUI();
+      })
+      .on('broadcast', { event: 'dm_read' }, ({ payload }) => {
+        if (!state.me || !payload || payload.targetId !== state.me.id || !payload.readerId) return;
+        const prev = state.dmReadAtByPartner[payload.readerId] || 0;
+        if ((payload.readAt || 0) > prev) {
+          state.dmReadAtByPartner[payload.readerId] = payload.readAt;
+          saveExtras();
+          if (ui.activeTab === 'messages' && !ui.activeGroupId && ui.activeDmUserId === payload.readerId) {
+            renderMainView();
+            if (window.lucide) lucide.createIcons();
+          }
+        }
+      })
+      .on('broadcast', { event: 'group_typing' }, ({ payload }) => {
+        if (!state.me || !payload || !payload.groupId || payload.userId === state.me.id) return;
+        if (!ui.groupTyping[payload.groupId]) ui.groupTyping[payload.groupId] = {};
+        ui.groupTyping[payload.groupId][payload.userId] = payload.active
+          ? { name: payload.name || getUserObj(payload.userId).name, expiresAt: Date.now() + 3400 }
+          : null;
+        updateChatTypingUI();
+      })
+      .on('broadcast', { event: 'group_read' }, ({ payload }) => {
+        if (!state.me || !payload || !payload.groupId || payload.readerId === state.me.id) return;
+        const gc = state.groupChats.find(g => g.id === payload.groupId);
+        if (!gc || !Array.isArray(gc.messages)) return;
+        let changed = false;
+        for (const m of gc.messages) {
+          if ((Number(m.createdAt) || 0) <= (payload.upToTs || 0) && m.senderId !== payload.readerId) {
+            if (!Array.isArray(m.readBy)) m.readBy = [];
+            if (!m.readBy.includes(payload.readerId)) {
+              m.readBy.push(payload.readerId);
+              changed = true;
+            }
+          }
+        }
+        if (changed) {
+          saveExtras();
+          if (ui.activeTab === 'messages' && ui.activeGroupId === payload.groupId) {
+            renderMainView();
+            if (window.lucide) lucide.createIcons();
+          }
+        }
+      })
+      .subscribe();
+
+    setInterval(() => {
+      if (ui.activeTab === 'messages') updateChatTypingUI();
+    }, 1200);
+
     sb.channel('z-feed')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, reloadSoon)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, reloadSoon)
@@ -3046,6 +3178,7 @@ exception when duplicate_object then null; end $$;`;
           const myMsg = { id: 'm_' + Date.now(), senderId: state.me.id, text: trimmed, createdAt: Date.now() };
           state.aiDms.push(myMsg);
           state.dms[AI_BOT_ID] = state.aiDms;
+          state.dmReadAtByPartner[AI_BOT_ID] = Date.now();
           ui.aiTyping = true;
           saveExtras();
           render();
@@ -3057,6 +3190,7 @@ exception when duplicate_object then null; end $$;`;
             history: state.aiDms,
           });
           ui.aiTyping = false;
+          state.dmReadAtByPartner[AI_BOT_ID] = Date.now();
           state.aiDms.push({
             id: 'm_ai_' + Date.now(),
             senderId: AI_BOT_ID,
@@ -3081,10 +3215,20 @@ exception when duplicate_object then null; end $$;`;
       if (dmInp) dmInp.value = '';
       const sendBtn = document.getElementById('sendDmBtn');
       if (sendBtn) sendBtn.disabled = true;
+      broadcastChatEvent('dm_typing', { senderId: state.me.id, targetId: targetUserId, active: false });
       try {
         if (state.schemaReady.direct_messages) {
+          const pendingMsg = { id: 'tmp_' + Date.now(), senderId: state.me.id, text: trimmed, createdAt: Date.now(), pending: true };
+          if (!state.dms[targetUserId]) state.dms[targetUserId] = [];
+          state.dms[targetUserId].push(pendingMsg);
+          render();
+          const dmBox0 = document.getElementById('dmMessagesScroll');
+          if (dmBox0) dmBox0.scrollTop = dmBox0.scrollHeight;
+
           const { error } = await sb.from('direct_messages').insert({ receiver_id: targetUserId, content: trimmed });
           if (error) {
+            state.dms[targetUserId] = (state.dms[targetUserId] || []).filter(m => m.id !== pendingMsg.id);
+            render();
             const curInp = document.getElementById('dmInput');
             if (curInp && !curInp.value) curInp.value = trimmed;
             showToast('DM送信エラー: ' + error.message);
@@ -3115,14 +3259,17 @@ exception when duplicate_object then null; end $$;`;
       const gc = state.groupChats.find(g => g.id === groupId);
       if (!gc) return;
       ui.dmSending = true;
+      broadcastChatEvent('group_typing', { groupId, userId: state.me.id, name: getMeObj().name, active: false });
       const inp = document.getElementById('dmInput');
       if (inp) inp.value = '';
-      gc.messages.push({
+      const newMsg = {
         id: 'gm_' + Date.now(),
         senderId: state.me.id,
         text: trimmed,
         createdAt: Date.now(),
-      });
+        readBy: [],
+      };
+      gc.messages.push(newMsg);
       saveExtras();
       ui.dmSending = false;
       render();
@@ -3130,7 +3277,9 @@ exception when duplicate_object then null; end $$;`;
       if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
 
       if (gc.memberIds.includes(AI_BOT_ID) && !ui.aiTyping) {
+        if (!newMsg.readBy.includes(AI_BOT_ID)) newMsg.readBy.push(AI_BOT_ID);
         ui.aiTyping = true;
+        saveExtras();
         render();
         try {
           const replyText = await callGeminiBrain({
@@ -3143,6 +3292,7 @@ exception when duplicate_object then null; end $$;`;
             senderId: AI_BOT_ID,
             text: replyText,
             createdAt: Date.now(),
+            readBy: [state.me.id],
           });
           saveExtras();
         } finally {
@@ -4207,7 +4357,10 @@ exception when duplicate_object then null; end $$;`;
           return;
         }
         const isGroup = !!activeGroup;
+        if (isGroup) markGroupAsRead(activeGroup.id);
+        else markDmAsRead(activePartner.id);
         const msgs = isGroup ? (activeGroup.messages || []) : (state.dms[activePartner.id] || []);
+        const dmReadAt = !isGroup ? (state.dmReadAtByPartner[activePartner.id] || 0) : 0;
         const showAiBadge = isGroup ? activeGroup.memberIds.includes(AI_BOT_ID) : activePartner.id === AI_BOT_ID;
         container.innerHTML = `
           <div class="flex flex-col h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] sm:h-dvh">
@@ -4254,15 +4407,27 @@ exception when duplicate_object then null; end $$;`;
               ${msgs.length ? msgs.map(m => {
                 const mine = m.senderId === (state.me?.id || 'guest');
                 const sender = mine ? getMeObj() : getUserObj(m.senderId);
+                let statusHtml = `${formatTimeAgo(m.createdAt)}前`;
+                if (mine) {
+                  if (m.pending) {
+                    statusHtml = `<span class="text-[#1DA1F2] font-semibold">送信中...</span>`;
+                  } else if (isGroup) {
+                    const readCount = (m.readBy || []).filter(id => id !== m.senderId).length;
+                    statusHtml = `${readCount > 0 ? `<span class="text-[#1DA1F2] font-semibold">${readCount}人既読</span> · ` : ''}${formatTimeAgo(m.createdAt)}前`;
+                  } else {
+                    const isRead = dmReadAt >= (Number(m.createdAt) || 0);
+                    statusHtml = `${isRead ? `<span class="text-[#1DA1F2] font-semibold">既読</span> · ` : ''}${formatTimeAgo(m.createdAt)}前`;
+                  }
+                }
                 return `
                   <div class="dm-bubble flex flex-col ${mine ? 'items-end' : 'items-start'}">
                     ${isGroup && !mine ? `<div class="flex items-center gap-1.5 mb-1">${renderAvatar(sender, 'w-4 h-4 text-[8px]')}<span class="text-[11px] font-bold text-muted">${escapeHtml(sender.name)}</span></div>` : ''}
-                    <div class="max-w-[82%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed overflow-anywhere whitespace-pre-wrap ${mine ? 'bg-[#1DA1F2] text-white rounded-br-sm' : 'bg-card border border-app rounded-bl-sm'}">${escapeHtml(m.text)}</div>
-                    <span class="text-[11px] text-muted mt-1">${formatTimeAgo(m.createdAt)}前</span>
+                    <div class="max-w-[82%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed overflow-anywhere whitespace-pre-wrap ${mine ? (m.pending ? 'bg-[#1DA1F2]/75 text-white rounded-br-sm' : 'bg-[#1DA1F2] text-white rounded-br-sm') : 'bg-card border border-app rounded-bl-sm'}">${escapeHtml(m.text)}</div>
+                    <span class="text-[11px] text-muted mt-1">${statusHtml}</span>
                   </div>
                 `;
               }).join('') : `<div class="text-center text-sm text-muted py-12">${isGroup ? `「${escapeHtml(activeGroup.name)}」のグループチャットへようこそ！最初のメッセージを送ってみよう 💬` : (activePartner.id === AI_BOT_ID ? 'ゼットくんに話しかけてみよう！雑談・質問・計算・しりとり何でもOK 🤖' : 'まだメッセージがありません。最初のメッセージを送ってみよう！')}</div>`}
-              ${ui.aiTyping && showAiBadge ? '<div class="flex items-start"><div class="px-4 py-2 rounded-2xl rounded-bl-sm bg-card border border-app text-xs text-muted animate-pulse">ゼットくんが考え中...</div></div>' : ''}
+              <div id="chatTypingIndicator">${getTypingIndicatorHtml(isGroup, activeGroup, activePartner)}</div>
             </div>
             <div class="p-3 border-t border-app flex items-center gap-2 bg-app shrink-0 safe-x">
               <input id="dmInput" type="text" placeholder="${isGroup ? `「${escapeHtml(activeGroup.name)}」にメッセージを送る` : `@${escapeHtml(activePartner.handle)} に新しいメッセージを作成`}" class="flex-1 min-w-0 bg-card border border-app focus:border-[#1DA1F2] rounded-full px-4 py-2.5 text-sm outline-none" />
@@ -6249,7 +6414,21 @@ ${NEWS_SOURCES[src].hashtag}`;
       if (window.lucide) lucide.createIcons();
     });
 
+    let lastTypingEmitAt = 0;
     document.addEventListener('input', e => {
+      if (e.target.id === 'dmInput' && state.me && ui.activeTab === 'messages') {
+        const now = Date.now();
+        if (now - lastTypingEmitAt > 1600) {
+          lastTypingEmitAt = now;
+          const isActive = !!(e.target.value || '').trim();
+          const btn = document.getElementById('sendDmBtn');
+          if (btn?.dataset.groupTarget) {
+            broadcastChatEvent('group_typing', { groupId: btn.dataset.groupTarget, userId: state.me.id, name: getMeObj().name, active: isActive });
+          } else if (btn?.dataset.dmTarget && !isAiUserId(btn.dataset.dmTarget)) {
+            broadcastChatEvent('dm_typing', { senderId: state.me.id, targetId: btn.dataset.dmTarget, active: isActive });
+          }
+        }
+      }
       if (e.target.id === 'exploreSearchInput') {
         ui.searchQuery = e.target.value;
         const pos = e.target.selectionStart;
