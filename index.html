@@ -2502,7 +2502,11 @@ exception when duplicate_object then null; end $$;`;
 
     const reloadSoon = () => {
       clearTimeout(loadTimer);
-      loadTimer = setTimeout(loadPosts, 220);
+      loadTimer = setTimeout(() => {
+        const activeEl = document.activeElement;
+        if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) return;
+        loadPosts();
+      }, 220);
     };
 
     async function ensureMyProfile() {
@@ -5068,9 +5072,9 @@ ${NEWS_SOURCES[src].hashtag}`;
       if (drawerDmBtn) { ui.activeTab = 'messages'; ui.activePostId = null; ui.activeListId = null; ui.activeDmUserId = drawerDmBtn.dataset.drawerDm; ui.dmDrawerOpen = false; render(); return; }
 
       const navBtn = t.closest('[data-nav]');
-      if (navBtn) { ui.visibleLimit = 30; ui.activeTab = navBtn.dataset.nav; ui.activePostId = null; ui.activeListId = null; if (ui.activeTab === 'profile') ui.profileUserId = state.me?.id || 'guest'; if (ui.activeTab === 'notifications') markNotificationsSeen(); if (ui.activeTab === 'news') { if (ui.newsTab === 'yahoo_news') fetchYahooNews(ui.newsCategory, false, ui.newsSource); else fetchYahooTrends(false, ui.trendsSourceTab); } render(); return; }
-      if (t.closest('#logoBtn') || t.closest('#backHomeBtn')) { ui.activeTab = 'home'; ui.activePostId = null; render(); return; }
-      if (t.closest('#backFromDetailBtn')) { ui.activePostId = null; render(); return; }
+      if (navBtn) { ui.visibleLimit = 30; ui.activeTab = navBtn.dataset.nav; ui.activePostId = null; ui.activeListId = null; if (ui.activeTab === 'profile') ui.profileUserId = state.me?.id || 'guest'; if (ui.activeTab === 'notifications') markNotificationsSeen(); if (ui.activeTab === 'news') { if (ui.newsTab === 'yahoo_news') fetchYahooNews(ui.newsCategory, false, ui.newsSource); else fetchYahooTrends(false, ui.trendsSourceTab); } render(); if (ui.activeTab === 'home') { window.scrollTo({ top: 0, behavior: 'smooth' }); loadPosts(); } return; }
+      if (t.closest('#logoBtn') || t.closest('#backHomeBtn')) { ui.activeTab = 'home'; ui.activePostId = null; ui.activeListId = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); loadPosts(); return; }
+      if (t.closest('#backFromDetailBtn')) { ui.activePostId = null; render(); if (ui.activeTab === 'home') loadPosts(); return; }
       if (t.closest('#backToListsBtn')) { ui.activeListId = null; render(); return; }
 
       if (t.closest('#toggleTimelineModeBtn')) { state.timelineMode = state.timelineMode === 'latest' ? 'top' : 'latest'; saveExtras(); showToast(state.timelineMode === 'top' ? 'トップツイート表示' : '最新ツイート表示'); render(); return; }
@@ -5499,7 +5503,6 @@ ${NEWS_SOURCES[src].hashtag}`;
     loadPosts();
     fetchYahooTrends();
     setInterval(() => { if (document.visibilityState === 'visible') postAiAmbientTweet(); }, 120000);
-    setInterval(() => { if (document.visibilityState === 'visible') loadPosts(); }, 15000);
   </script>
 </body>
 </html>
