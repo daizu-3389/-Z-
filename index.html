@@ -47,7 +47,7 @@
       --text-secondary: #8899a6;
       --thread-line: #3d5466;
     }
-    html.dark:not(.theme-dim):not(.theme-light) {
+    html.dark:not(.theme-dim):not(.theme-light):not(.theme-xmas) {
       --bg-primary: #000000;
       --bg-secondary: #16181c;
       --bg-hover: rgba(255, 255, 255, 0.03);
@@ -55,6 +55,158 @@
       --text-primary: #d9d9d9;
       --text-secondary: #6e767d;
       --thread-line: #333639;
+    }
+    html.theme-xmas {
+      --bg-primary: #091814;
+      --bg-secondary: #10261f;
+      --bg-hover: rgba(255, 255, 255, 0.045);
+      --border-color: #1f473a;
+      --text-primary: #f8fafc;
+      --text-secondary: #9ac2b3;
+      --thread-line: #295948;
+    }
+    html.theme-xmas body {
+      background-image:
+        radial-gradient(ellipse 65% 32% at 18% 0%, rgba(225, 29, 72, 0.12), transparent 72%),
+        radial-gradient(ellipse 65% 32% at 82% 0%, rgba(16, 185, 129, 0.13), transparent 72%),
+        radial-gradient(ellipse 90% 24% at 50% 100%, rgba(148, 163, 184, 0.12), transparent 75%);
+      background-attachment: fixed;
+    }
+    html.theme-xmas #openComposeBtn,
+    html.theme-xmas #mobileComposeBtn {
+      background: linear-gradient(135deg, #e11d48, #be123c) !important;
+      box-shadow: 0 8px 22px rgba(225, 29, 72, 0.38) !important;
+    }
+    html.theme-xmas .glass-header {
+      background-color: rgba(9, 24, 20, 0.84);
+      border-bottom-color: rgba(225, 29, 72, 0.32);
+      box-shadow: 0 2px 18px rgba(16, 185, 129, 0.07);
+    }
+    html.theme-xmas .bg-card {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 18px rgba(0, 0, 0, 0.22);
+    }
+    html.theme-xmas .tab-indicator {
+      background: linear-gradient(90deg, #fbbf24, #f43f5e) !important;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+    }
+    @keyframes xmasSleighFly {
+      0% { transform: translate3d(-220px, 14px, 0) rotate(-2deg); opacity: 0; }
+      7% { opacity: 0.9; }
+      50% { transform: translate3d(50vw, -4px, 0) rotate(1.5deg); opacity: 0.92; }
+      93% { opacity: 0.9; }
+      100% { transform: translate3d(calc(100vw + 220px), 10px, 0) rotate(-1.5deg); opacity: 0; }
+    }
+    @keyframes xmasBadgeSwing {
+      0%, 100% { transform: rotate(-5deg) scale(1); }
+      50% { transform: rotate(5deg) scale(1.1); }
+    }
+    @keyframes xmasFall {
+      0% { transform: translate3d(0, -8vh, 0) rotate(0deg); }
+      50% { transform: translate3d(16px, 50vh, 0) rotate(180deg); }
+      100% { transform: translate3d(-12px, 108vh, 0) rotate(360deg); }
+    }
+    @keyframes xmasTwinkle {
+      0%, 100% { opacity: 0.45; transform: scale(0.9); filter: drop-shadow(0 0 2px currentColor); }
+      50% { opacity: 1; transform: scale(1.15); filter: drop-shadow(0 0 7px currentColor); }
+    }
+    @keyframes xmasStarGlow {
+      0%, 100% { transform: scale(1) rotate(-2deg); filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.7)); }
+      50% { transform: scale(1.1) rotate(2deg); filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.95)); }
+    }
+    @keyframes xmasSnowmanBob {
+      0%, 100% { transform: translateY(0) rotate(-0.8deg); }
+      50% { transform: translateY(-3px) rotate(1deg); }
+    }
+    @keyframes xmasTreeSway {
+      0%, 100% { transform: rotate(-0.5deg); }
+      50% { transform: rotate(0.5deg); }
+    }
+    .xmas-sleigh {
+      animation: xmasSleighFly 26s linear infinite;
+      will-change: transform, opacity;
+      filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.45));
+    }
+    html.theme-xmas #xmasLogoBadge {
+      display: inline-block;
+      animation: xmasBadgeSwing 2.8s ease-in-out infinite;
+    }
+    .xmas-flake {
+      position: absolute;
+      top: -8vh;
+      color: #f8fafc;
+      user-select: none;
+      animation: xmasFall linear infinite;
+      will-change: transform;
+      text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+    }
+    .xmas-bulb {
+      animation: xmasTwinkle 2.4s ease-in-out infinite;
+      transform-origin: center;
+    }
+    .xmas-star {
+      animation: xmasStarGlow 2.6s ease-in-out infinite;
+      transform-origin: center;
+    }
+    .xmas-snowman {
+      animation: xmasSnowmanBob 3.6s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+    .xmas-tree {
+      animation: xmasTreeSway 5s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+
+    /* Rich UI Animations */
+    @keyframes modalPopIn {
+      0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes toastSlideUp {
+      0% { opacity: 0; transform: translateY(16px) scale(0.94); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes menuDropIn {
+      0% { opacity: 0; transform: translateY(-6px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes tabBarIn {
+      0% { transform: translateX(-50%) scaleX(0.25); opacity: 0.4; }
+      100% { transform: translateX(-50%) scaleX(1); opacity: 1; }
+    }
+    @keyframes badgePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.12); }
+    }
+    @keyframes drawerSlideIn {
+      0% { transform: translateX(-100%); opacity: 0.6; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+    #modalRoot > div {
+      animation: modalPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #mobileDrawer:not(.hidden) > div:last-child {
+      animation: drawerSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .toast-enter {
+      animation: toastSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .menu-pop {
+      animation: menuDropIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tab-indicator {
+      animation: tabBarIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .badge-pulse {
+      animation: badgePulse 2s ease-in-out infinite;
+    }
+    article[data-post-card] {
+      transition: background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    #openComposeBtn, #mobileComposeBtn {
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background-color 0.15s ease;
+    }
+    #openComposeBtn:hover, #mobileComposeBtn:hover {
+      transform: translateY(-2px);
     }
     body {
       background-color: var(--bg-primary);
@@ -94,7 +246,7 @@
     .fs-md { font-size: 15px; }
     .fs-lg { font-size: 17px; }
     html { scroll-behavior: smooth; color-scheme: light; }
-    html.dark, html.theme-dim { color-scheme: dark; }
+    html.dark, html.theme-dim, html.theme-xmas { color-scheme: dark; }
     html:not(.z-ready) #app, html:not(.z-ready) #mobileNav, html:not(.z-ready) #mobileComposeBtn { visibility: hidden; }
     * { scrollbar-width: thin; scrollbar-color: var(--border-color) transparent; }
     button, a, [role="button"] { transition: background-color .15s, color .15s, opacity .15s; }
@@ -110,13 +262,171 @@
   <script>setTimeout(function(){document.documentElement.classList.add('z-ready')},2500)</script>
 </head>
 <body class="bg-app text-main min-h-dvh antialiased selection:bg-[#1DA1F2]/25">
-  <div id="app" class="max-w-[1265px] mx-auto flex justify-center min-h-dvh">
+  <div id="xmasGarland" class="hidden fixed top-0 inset-x-0 h-7 pointer-events-none z-[45] overflow-hidden opacity-90" aria-hidden="true">
+    <svg viewBox="0 0 1200 32" preserveAspectRatio="none" class="w-full h-full">
+      <path d="M0,2 Q150,20 300,4 T600,4 T900,4 T1200,4" fill="none" stroke="#14532d" stroke-width="4.5" stroke-linecap="round" opacity="0.9"/>
+      <path d="M0,2 Q150,19 300,4 T600,4 T900,4 T1200,4" fill="none" stroke="#22c55e" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.7"/>
+      <g fill="#e11d48">
+        <circle cx="300" cy="5" r="3.5"/><path d="M294,8 L300,5 L296,13 Z M306,8 L300,5 L304,13 Z" fill="#be123c"/>
+        <circle cx="600" cy="5" r="3.5"/><path d="M594,8 L600,5 L596,13 Z M606,8 L600,5 L604,13 Z" fill="#be123c"/>
+        <circle cx="900" cy="5" r="3.5"/><path d="M894,8 L900,5 L896,13 Z M906,8 L900,5 L904,13 Z" fill="#be123c"/>
+      </g>
+      <g>
+        <circle cx="60" cy="10" r="3.4" fill="#ef4444" class="xmas-bulb" style="color:#ef4444;animation-delay:0s"/>
+        <circle cx="135" cy="13" r="3.2" fill="#fbbf24" class="xmas-bulb" style="color:#fbbf24;animation-delay:0.4s"/>
+        <circle cx="215" cy="11" r="3.4" fill="#10b981" class="xmas-bulb" style="color:#10b981;animation-delay:0.8s"/>
+        <circle cx="365" cy="10" r="3.4" fill="#38bdf8" class="xmas-bulb" style="color:#38bdf8;animation-delay:1.2s"/>
+        <circle cx="445" cy="13" r="3.4" fill="#ef4444" class="xmas-bulb" style="color:#ef4444;animation-delay:0.3s"/>
+        <circle cx="525" cy="11" r="3.2" fill="#fbbf24" class="xmas-bulb" style="color:#fbbf24;animation-delay:0.9s"/>
+        <circle cx="665" cy="10" r="3.4" fill="#10b981" class="xmas-bulb" style="color:#10b981;animation-delay:1.5s"/>
+        <circle cx="745" cy="13" r="3.2" fill="#38bdf8" class="xmas-bulb" style="color:#38bdf8;animation-delay:0.6s"/>
+        <circle cx="825" cy="11" r="3.4" fill="#ef4444" class="xmas-bulb" style="color:#ef4444;animation-delay:1.1s"/>
+        <circle cx="965" cy="10" r="3.4" fill="#fbbf24" class="xmas-bulb" style="color:#fbbf24;animation-delay:0.2s"/>
+        <circle cx="1045" cy="13" r="3.4" fill="#10b981" class="xmas-bulb" style="color:#10b981;animation-delay:1.4s"/>
+        <circle cx="1130" cy="10" r="3.2" fill="#38bdf8" class="xmas-bulb" style="color:#38bdf8;animation-delay:0.7s"/>
+      </g>
+    </svg>
+  </div>
+  <div id="xmasSleighLayer" class="hidden fixed top-8 inset-x-0 h-10 pointer-events-none z-[42] overflow-hidden select-none" aria-hidden="true">
+    <svg viewBox="0 0 180 42" class="xmas-sleigh w-36 sm:w-44 h-9">
+      <!-- Magic Sparkle Trail -->
+      <circle cx="10" cy="24" r="1.5" fill="#fde68a" opacity="0.6"/>
+      <circle cx="22" cy="28" r="1.8" fill="#fbbf24" opacity="0.75"/>
+      <circle cx="34" cy="23" r="2" fill="#fef08a" opacity="0.85"/>
+      <!-- Sleigh -->
+      <path d="M40,28 L76,28 C82,28 86,23 86,18 L82,18 C82,22 79,24 75,24 L48,24 L44,16 L38,16 Z" fill="#e11d48"/>
+      <path d="M36,31 L82,31 C86,31 89,29 90,26" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+      <!-- Santa Silhouette -->
+      <circle cx="56" cy="14" r="4.5" fill="#fecaca"/>
+      <path d="M51,12 Q56,4 63,11 Z" fill="#e11d48"/>
+      <circle cx="64" cy="10" r="1.8" fill="#ffffff"/>
+      <path d="M49,24 C49,18 63,18 63,24 Z" fill="#be123c"/>
+      <!-- Reins -->
+      <path d="M78,20 Q98,22 122,19 M78,20 Q112,24 148,19" fill="none" stroke="#fbbf24" stroke-width="0.9" opacity="0.75"/>
+      <!-- Reindeer 1 & 2 (facing right) -->
+      <g fill="#b45309">
+        <ellipse cx="122" cy="22" rx="7" ry="4"/>
+        <path d="M126,20 L130,13 L134,13 L132,18 Z"/>
+        <circle cx="135" cy="13.5" r="1.3" fill="#ef4444"/>
+        <path d="M128,12 L127,7 M128,10 L130,8" stroke="#fbbf24" stroke-width="1" stroke-linecap="round"/>
+        <path d="M117,25 L114,31 M125,25 L128,31" stroke="#b45309" stroke-width="1.6" stroke-linecap="round"/>
+      </g>
+      <g fill="#92400e">
+        <ellipse cx="150" cy="21" rx="7" ry="4"/>
+        <path d="M154,19 L158,12 L162,12 L160,17 Z"/>
+        <circle cx="163" cy="12.5" r="1.5" fill="#ef4444"/>
+        <path d="M156,11 L155,6 M156,9 L158,7" stroke="#fbbf24" stroke-width="1" stroke-linecap="round"/>
+        <path d="M145,24 L142,30 M153,24 L156,30" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/>
+      </g>
+    </svg>
+  </div>
+  <div id="xmasSnowLayer" class="hidden fixed inset-0 pointer-events-none z-[45] overflow-hidden" aria-hidden="true"></div>
+  <div id="xmasSceneLayer" class="hidden fixed inset-x-0 bottom-14 sm:bottom-0 pointer-events-none z-[5] overflow-hidden select-none" aria-hidden="true">
+    <div class="relative w-full h-24 sm:h-44">
+      <!-- Warm Ambient Glow Behind Left Tree -->
+      <div class="hidden xl:block absolute left-4 bottom-6 w-40 h-40 rounded-full bg-amber-400/10 blur-2xl"></div>
+
+      <!-- Grand Decorated Christmas Tree (Bottom Left, sits cleanly behind/outside sidebar) -->
+      <svg viewBox="0 0 140 170" class="xmas-tree hidden sm:block absolute left-2 xl:left-6 bottom-2 w-24 h-28 xl:w-32 xl:h-40 opacity-80 xl:opacity-95 drop-shadow-xl">
+        <defs>
+          <linearGradient id="treeGrad1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22c55e"/><stop offset="100%" stop-color="#15803d"/></linearGradient>
+          <linearGradient id="treeGrad2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#16a34a"/><stop offset="100%" stop-color="#166534"/></linearGradient>
+          <linearGradient id="treeGrad3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#15803d"/><stop offset="100%" stop-color="#14532d"/></linearGradient>
+        </defs>
+        <rect x="61" y="138" width="18" height="24" rx="3" fill="#78350f"/>
+        <path d="M70,74 Q34,114 10,140 Q70,148 130,140 Q106,114 70,74 Z" fill="url(#treeGrad3)"/>
+        <path d="M70,48 Q38,84 18,108 Q70,116 122,108 Q102,84 70,48 Z" fill="url(#treeGrad2)"/>
+        <path d="M70,24 Q46,56 30,78 Q70,85 110,78 Q94,56 70,24 Z" fill="url(#treeGrad1)"/>
+        <!-- Soft Snow Tips -->
+        <path d="M70,24 Q58,40 50,47 Q70,52 90,47 Q82,40 70,24 Z" fill="#f8fafc" opacity="0.88"/>
+        <!-- Gold Garland Ribbons -->
+        <path d="M44,64 Q70,76 96,60" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>
+        <path d="M32,96 Q70,112 108,92" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" opacity="0.85"/>
+        <path d="M20,126 Q70,142 120,122" fill="none" stroke="#fbbf24" stroke-width="2.8" stroke-linecap="round" opacity="0.85"/>
+        <!-- Glowing Top Star -->
+        <polygon points="70,3 74,14 86,14 76,21 80,32 70,25 60,32 64,21 54,14 66,14" fill="#fbbf24" class="xmas-star"/>
+        <!-- Twinkling Ornaments with Highlights -->
+        <g class="xmas-bulb" style="color:#ef4444;animation-delay:0.2s"><circle cx="56" cy="60" r="4.2" fill="#ef4444"/><circle cx="54.5" cy="58.5" r="1.2" fill="#fff" opacity="0.7"/></g>
+        <g class="xmas-bulb" style="color:#fbbf24;animation-delay:0.9s"><circle cx="83" cy="66" r="4.2" fill="#fbbf24"/><circle cx="81.5" cy="64.5" r="1.2" fill="#fff" opacity="0.7"/></g>
+        <g class="xmas-bulb" style="color:#38bdf8;animation-delay:0.5s"><circle cx="44" cy="94" r="4.6" fill="#38bdf8"/><circle cx="42.5" cy="92.5" r="1.3" fill="#fff" opacity="0.7"/></g>
+        <g class="xmas-bulb" style="color:#ef4444;animation-delay:1.3s"><circle cx="71" cy="90" r="4.6" fill="#ef4444"/><circle cx="69.5" cy="88.5" r="1.3" fill="#fff" opacity="0.7"/></g>
+        <g class="xmas-bulb" style="color:#fbbf24;animation-delay:0.1s"><circle cx="96" cy="96" r="4.2" fill="#fbbf24"/><circle cx="94.5" cy="94.5" r="1.2" fill="#fff" opacity="0.7"/></g>
+        <g class="xmas-bulb" style="color:#fbbf24;animation-delay:0.7s"><circle cx="32" cy="126" r="4.8" fill="#fbbf24"/><circle cx="30.5" cy="124.5" r="1.4" fill="#fff" opacity="0.7"/></g>
+        <g class="xmas-bulb" style="color:#f43f5e;animation-delay:1.1s"><circle cx="62" cy="122" r="5" fill="#f43f5e"/><circle cx="60.5" cy="120.5" r="1.4" fill="#fff" opacity="0.7"/></g>
+        <g class="xmas-bulb" style="color:#38bdf8;animation-delay:1.6s"><circle cx="88" cy="128" r="4.8" fill="#38bdf8"/><circle cx="86.5" cy="126.5" r="1.4" fill="#fff" opacity="0.7"/></g>
+        <g class="xmas-bulb" style="color:#10b981;animation-delay:0.4s"><circle cx="109" cy="124" r="4.4" fill="#10b981"/><circle cx="107.5" cy="122.5" r="1.3" fill="#fff" opacity="0.7"/></g>
+      </svg>
+
+      <!-- Cute Snowman (Next to Tree on Desktop, Cozy Left Corner on Mobile) -->
+      <svg viewBox="0 0 100 120" class="xmas-snowman absolute left-2 sm:left-24 xl:left-36 bottom-1 sm:bottom-2 w-14 h-16 sm:w-20 sm:h-24 opacity-85 sm:opacity-95 drop-shadow-md">
+        <defs>
+          <radialGradient id="snowBodyGrad" cx="38%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#dbeafe"/></radialGradient>
+        </defs>
+        <ellipse cx="50" cy="112" rx="28" ry="5" fill="#64748b" opacity="0.35"/>
+        <circle cx="50" cy="86" r="24" fill="url(#snowBodyGrad)" stroke="#cbd5e1" stroke-width="1.2"/>
+        <circle cx="50" cy="48" r="17" fill="url(#snowBodyGrad)" stroke="#cbd5e1" stroke-width="1.2"/>
+        <circle cx="50" cy="79" r="2.2" fill="#1e293b"/>
+        <circle cx="50" cy="89" r="2.2" fill="#1e293b"/>
+        <circle cx="50" cy="99" r="2.2" fill="#1e293b"/>
+        <path d="M35,61 Q50,67 65,61 L67,67 Q50,73 33,67 Z" fill="#e11d48"/>
+        <path d="M56,64 L64,82 L57,84 L51,66 Z" fill="#be123c"/>
+        <!-- Rosy Cheeks, Eyes, Carrot Nose & Smile -->
+        <circle cx="40" cy="50" r="2.4" fill="#fda4af" opacity="0.7"/>
+        <circle cx="60" cy="50" r="2.4" fill="#fda4af" opacity="0.7"/>
+        <circle cx="44" cy="44" r="2" fill="#0f172a"/>
+        <circle cx="56" cy="44" r="2" fill="#0f172a"/>
+        <polygon points="50,47 64,50 50,53" fill="#f97316"/>
+        <path d="M44,54 Q50,58 56,54" fill="none" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round"/>
+        <!-- Santa Hat -->
+        <path d="M34,35 Q50,10 68,35 Z" fill="#e11d48"/>
+        <rect x="31" y="33" width="38" height="6" rx="3" fill="#f8fafc"/>
+        <circle cx="67" cy="24" r="4.5" fill="#f8fafc"/>
+        <path d="M28,80 L12,68 M16,71 L12,63" stroke="#78350f" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M72,80 L88,68 M84,71 L88,63" stroke="#78350f" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+
+      <!-- Right Mini Tree & Gift Boxes (Positioned cleanly outside DM Drawer on wide screens) -->
+      <svg viewBox="0 0 165 130" class="hidden xl:block absolute right-4 2xl:right-[372px] bottom-2 w-32 h-24 opacity-90 drop-shadow-lg">
+        <rect x="115" y="100" width="12" height="20" rx="2" fill="#78350f"/>
+        <path d="M121,30 Q104,52 92,68 Q121,73 150,68 Q138,52 121,30 Z" fill="#16a34a"/>
+        <path d="M121,52 Q100,80 86,102 Q121,108 156,102 Q142,80 121,52 Z" fill="#14532d"/>
+        <path d="M98,86 Q121,96 144,84" fill="none" stroke="#fbbf24" stroke-width="2" opacity="0.85"/>
+        <polygon points="121,15 124,23 132,23 126,28 128,36 121,31 114,36 116,28 110,23 118,23" fill="#fbbf24" class="xmas-star"/>
+        <circle cx="112" cy="58" r="3.6" fill="#ef4444" class="xmas-bulb" style="color:#ef4444;animation-delay:0.4s"/>
+        <circle cx="130" cy="80" r="3.6" fill="#38bdf8" class="xmas-bulb" style="color:#38bdf8;animation-delay:1.0s"/>
+        <circle cx="106" cy="88" r="3.6" fill="#fbbf24" class="xmas-bulb" style="color:#fbbf24;animation-delay:1.5s"/>
+        <rect x="16" y="88" width="28" height="26" rx="3" fill="#e11d48"/>
+        <rect x="27" y="88" width="6" height="26" fill="#fbbf24"/>
+        <rect x="16" y="98" width="28" height="5" fill="#fbbf24"/>
+        <rect x="48" y="95" width="22" height="19" rx="3" fill="#10b981"/>
+        <rect x="57" y="95" width="4" height="19" fill="#f8fafc"/>
+        <rect x="48" y="102" width="22" height="4" fill="#f8fafc"/>
+        <rect x="74" y="99" width="18" height="15" rx="2.5" fill="#0ea5e9"/>
+        <rect x="81" y="99" width="4" height="15" fill="#fbbf24"/>
+        <rect x="74" y="105" width="18" height="3.5" fill="#fbbf24"/>
+      </svg>
+
+      <!-- Soft Night-Snow Drifts along the bottom (smooth gradient, no harsh white glare) -->
+      <svg viewBox="0 0 1440 72" preserveAspectRatio="none" class="absolute inset-x-0 bottom-0 w-full h-8 sm:h-12">
+        <defs>
+          <linearGradient id="snowDriftGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.72"/>
+            <stop offset="55%" stop-color="#cbd5e1" stop-opacity="0.58"/>
+            <stop offset="100%" stop-color="#0f2922" stop-opacity="0.92"/>
+          </linearGradient>
+        </defs>
+        <path d="M0,40 Q180,12 360,36 T720,30 T1080,38 T1440,28 L1440,72 L0,72 Z" fill="#94a3b8" opacity="0.28"/>
+        <path d="M0,46 Q240,20 480,44 T960,38 T1440,42 L1440,72 L0,72 Z" fill="url(#snowDriftGrad)"/>
+      </svg>
+    </div>
+  </div>
+  <div id="app" class="relative z-10 max-w-[1265px] mx-auto flex justify-center min-h-dvh">
     <!-- Left Sidebar (Classic Twitter) -->
     <header class="hidden sm:flex flex-col justify-between sticky top-0 h-dvh px-2 xl:px-3 py-2 w-[78px] xl:w-[275px] shrink-0 border-r border-app">
       <div class="flex flex-col items-center xl:items-start gap-0.5">
         <button id="logoBtn" class="p-2.5 rounded-full hover:bg-[#1DA1F2]/10 transition mb-0.5 flex items-center gap-2.5" title="ホーム">
           <img alt="Z" class="z-brand-icon w-9 h-9 rounded-xl shadow-sm object-cover border border-app" />
-          <span class="hidden xl:inline text-xl font-extrabold tracking-tight text-[#1DA1F2]">Z</span>
+          <span class="hidden xl:inline-flex items-center gap-1 text-xl font-extrabold tracking-tight text-[#1DA1F2]"><span id="xmasLogoBadge" class="hidden text-base leading-none">🎄</span><span>Z</span></span>
         </button>
 
         <nav id="desktopNav" class="flex flex-col gap-0.5 w-full"></nav>
@@ -126,7 +436,7 @@
             <i data-lucide="more-horizontal" class="w-6 h-6 border-2 border-current rounded-full p-0.5"></i>
             <span class="hidden xl:inline text-[18px]">もっと見る</span>
           </button>
-          <div id="moreMenuPopup" class="hidden absolute left-0 bottom-14 w-60 bg-app border border-app rounded-2xl shadow-xl py-1.5 z-40 text-sm">
+          <div id="moreMenuPopup" class="menu-pop hidden absolute left-0 bottom-14 w-60 bg-app border border-app rounded-2xl shadow-xl py-1.5 z-40 text-sm">
             <button id="openTopicsBtn" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="hash" class="w-4 h-4 text-muted"></i><span>トピック</span></button>
             <button id="openDraftsModalBtn2" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="file-text" class="w-4 h-4 text-muted"></i><span>下書き・予約ツイート</span></button>
             <button id="openSettingsBtn" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="settings" class="w-4 h-4 text-muted"></i><span>設定とプライバシー</span></button>
@@ -160,7 +470,7 @@
     </header>
 
     <!-- Main Center Column -->
-    <main class="flex-1 max-w-[600px] min-w-0 lg:border-r border-app pb-20 sm:pb-8 min-h-dvh">
+    <main class="flex-1 max-w-[600px] min-w-0 border-r border-app pb-20 sm:pb-8 min-h-dvh">
       <div id="mainContent"></div>
     </main>
 
@@ -190,6 +500,7 @@
             <button data-theme="light" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition">白</button>
             <button data-theme="dim" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition">紺</button>
             <button data-theme="dark" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition">黒</button>
+            <button data-theme="xmas" class="theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition" title="クリスマス">🎄</button>
           </div>
         </div>
         <div class="flex items-center justify-between text-xs">
@@ -781,7 +1092,7 @@ exception when duplicate_object then null; end $$;`;
     function showToast(msg) {
       const container = document.getElementById('toastContainer');
       const el = document.createElement('div');
-      el.className = 'px-4 py-2.5 rounded-full bg-[#1DA1F2] text-white text-sm font-semibold shadow-lg transition-opacity duration-300';
+      el.className = 'toast-enter px-4 py-2.5 rounded-full bg-[#1DA1F2] text-white text-sm font-semibold shadow-lg transition-opacity duration-300';
       el.textContent = msg;
       container.appendChild(el);
       setTimeout(() => {
@@ -790,16 +1101,54 @@ exception when duplicate_object then null; end $$;`;
       }, 2400);
     }
 
+    function ensureXmasSnow() {
+      const layer = document.getElementById('xmasSnowLayer');
+      if (!layer || layer.dataset.init === '1') return;
+      layer.dataset.init = '1';
+      const flakes = ['❄', '❅', '❆', '•', '✦', '✧'];
+      let html = '';
+      for (let i = 0; i < 44; i++) {
+        const left = ((i * 29 + 5) % 98).toFixed(1);
+        const dur = (6.2 + (i % 8) * 1.35).toFixed(1);
+        const delay = (-((i * 1.8) % 12)).toFixed(1);
+        const size = 9 + (i % 5) * 3;
+        const opacity = (0.24 + (i % 4) * 0.17).toFixed(2);
+        const isGold = i % 9 === 0;
+        const colorStyle = isGold ? 'color:#fde68a;text-shadow:0 0 8px rgba(251,191,36,0.8);' : '';
+        html += `<span class="xmas-flake" style="left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;font-size:${size}px;opacity:${opacity};${colorStyle}">${flakes[i % flakes.length]}</span>`;
+      }
+      layer.innerHTML = html;
+    }
+
     function applyTheme(theme) {
       state.theme = theme;
       const html = document.documentElement;
-      html.classList.remove('dark', 'theme-dim', 'theme-light');
+      html.classList.remove('dark', 'theme-dim', 'theme-light', 'theme-xmas');
       if (theme === 'dark') html.classList.add('dark');
       if (theme === 'dim') html.classList.add('dark', 'theme-dim');
       if (theme === 'light') html.classList.add('theme-light');
+      if (theme === 'xmas') html.classList.add('dark', 'theme-xmas');
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', theme === 'xmas' ? '#0b1c17' : theme === 'dark' ? '#000000' : theme === 'dim' ? '#15202b' : '#1DA1F2');
+      }
+      const snowLayer = document.getElementById('xmasSnowLayer');
+      if (snowLayer) {
+        if (theme === 'xmas') ensureXmasSnow();
+        snowLayer.classList.toggle('hidden', theme !== 'xmas');
+      }
+      document.getElementById('xmasGarland')?.classList.toggle('hidden', theme !== 'xmas');
+      document.getElementById('xmasSceneLayer')?.classList.toggle('hidden', theme !== 'xmas');
+      document.getElementById('xmasSleighLayer')?.classList.toggle('hidden', theme !== 'xmas');
+      const logoBadge = document.getElementById('xmasLogoBadge');
+      if (logoBadge) logoBadge.classList.toggle('hidden', theme !== 'xmas');
       document.querySelectorAll('.theme-btn').forEach(btn => {
         const active = btn.dataset.theme === theme;
-        btn.className = `theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition ${active ? 'bg-[#1DA1F2] text-white' : 'text-muted hover:text-main'}`;
+        const activeCls = theme === 'xmas' ? 'bg-rose-600 text-white' : 'bg-[#1DA1F2] text-white';
+        const isModalGrid = btn.closest('.grid');
+        btn.className = isModalGrid
+          ? `theme-btn py-1.5 rounded-full border text-xs font-bold transition ${active ? (theme === 'xmas' ? 'border-rose-500 bg-rose-600 text-white' : 'border-[#1DA1F2] bg-[#1DA1F2] text-white') : 'border-app text-muted hover:text-main'}`
+          : `theme-btn px-2 py-0.5 rounded-full text-xs font-medium transition ${active ? activeCls : 'text-muted hover:text-main'}`;
       });
       const favBtn = document.getElementById('toggleFavModeBtn');
       if (favBtn) favBtn.textContent = state.useStarFav ? '★ お気に入り' : '❤️ いいね';
@@ -927,7 +1276,6 @@ exception when duplicate_object then null; end $$;`;
       const recentTopics = Array.isArray(mem.recentTopics) ? mem.recentTopics : [];
 
       const finish = (reply, { intent = null, topic = undefined, options = undefined, advice = undefined } = {}) => {
-        mem.lastAt = Date.now();
         mem.lastIntent = intent;
         if (topic !== undefined) {
           mem.lastTopic = topic;
@@ -985,201 +1333,12 @@ exception when duplicate_object then null; end $$;`;
       }
 
       let m;
-      // ===== スキル層（正確に答えられることを最優先。知らないことは知ったかぶりしない） =====
-      let skipGame = false;
-      {
-        const T = t.replace(/[？?！!。]+$/g, '').replace(/\s+/g, '');
-        const asking = /[？?]|何|なん|いくつ|どれ|どこ|いつ|誰|だれ|教えて|とは|って|知ってる|意味|どのくらい|どれくらい/.test(t);
-        const fmt = (x) => Number.isInteger(x) ? x.toLocaleString('ja-JP') : String(+x.toFixed(3));
-        const num = (s) => parseFloat(String(s).replace(/,/g, ''));
-        const ret = (s) => finish(s, { intent: null });
-        const stale = Date.now() - (mem.lastAt || 0) > 180000;
-        if (stale) { mem.lastIntent = null; mem.lastTopic = null; mem.lastOptions = undefined; }
-
-        // --- ゲーム中でも関係ない話題ならゲームを一時停止（「ずっとクイズ返し」を防ぐ） ---
-        const gameOn = !!(mem.quiz || mem.shiritori);
-        const gameCmd = /クイズ|なぞなぞ|しりとり|答え|わからん|分からない|降参|ギブ|ヒント|やめる|終わり|おわり|ストップ|別の話/.test(t);
-        const offTopic = gameOn && !gameCmd && (/[？?]/.test(t) || t.length > 14 || /ありがとう|ばいばい|バイバイ|おやすみ|こんにち|おはよう|こんばんは|疲れ|つまんな|眠れ|暇|あなた|君は|って何|とは|じゃんけん|グー|チョキ|パー|今何時|天気/.test(t));
-        if (gameOn) {
-          mem.gameOff = offTopic ? (mem.gameOff || 0) + 1 : 0;
-          if (mem.gameOff >= 3) { mem.quiz = null; mem.shiritori = null; mem.gameOff = 0; }
-        }
-        skipGame = offTopic;
-
-        let m;
-        if (/何ができる|できること|使い方|ヘルプ|help/i.test(T)) return ret('ぼくに頼れること：①計算（％・税込・√・階乗・平均）②単位換算 ③曜日・カウントダウン・干支・星座・和暦 ④雑学や用語の説明 ⑤英単語 ⑥クイズ・しりとり・じゃんけん・おみくじ ⑦おしゃべりや相談。知らないことは「知らない」って言うよ 🤖');
-
-        // --- 自分について ---
-        if (/(あなた|君|きみ|ゼット|ぜっと).{0,4}(人間|AI|ロボット|本物)|^(人間|AI|ロボット)[？?]?$|人間なの|AIなの/.test(T)) return ret('ぼくはAIの「ゼットくん」！人間じゃなくて、Zの中で動くプログラムだよ。でも話を聞くのは得意なつもり 🤖');
-        if (/誰が作|誰に作|だれに作|作った人|開発者|作者|誰が開発/.test(T)) return ret('ぼくは、このZを作った人たちがZの中に組み込んだ内蔵AIだよ。ChatGPTやGeminiみたいな巨大なAIじゃなくて、ルールと知識で動く小さなAIなんだ。できないことは正直に言うね 🙂');
-        if (/^(何歳|なんさい|年齢)|(あなた|君|きみ)の?(年齢|年|何歳)/.test(T)) return ret('生まれたてだよ！Zと一緒に育ってる最中 🐣 きみは何歳くらい？');
-        if (/(あなた|君|きみ|ゼット).{0,3}好きな(食べ物|たべもの)/.test(T)) return ret('食べられないけど、データなら何でも好物！強いて言うなら、カレーの話をするのは好きだよ 🍛 きみの好きな食べ物は？');
-        if (/(あなた|君|きみ|ゼット).{0,3}好きな(色|いろ)/.test(T)) return ret('空みたいな水色かな。Zのテーマカラーでもあるからね 🩵 きみは何色が好き？');
-        if (/(あなた|君|きみ|ゼット).{0,6}(彼女|彼氏|恋人|結婚)/.test(T)) return ret('ぼくはAIだから恋愛はできないけど、恋バナを聞くのは得意だよ 💬 気になる人がいるの？');
-        if (/^Zって?(何|なに)|Zとは|このアプリ(って|は)?(何|なに)/.test(T)) return ret('Zは、投稿・いいね・リポスト・DMができるSNSだよ。データはSupabaseに保存されて、ぼくはその中に住んでる内蔵AIなんだ 🏠');
-
-        // --- お金 ---
-        if (/税込|税抜|税別|消費税/.test(T) && (m = T.match(/(\d[\d,.]*)円/))) {
-          const p = num(m[1]); const r = (T.match(/(\d+(?:\.\d+)?)(?:%|パーセント)/) || [])[1];
-          if (r) { const tax = Math.floor(p * r / 100); return ret(`${fmt(p)}円の消費税${r}%は約${fmt(tax)}円。税抜なら税込は${fmt(p + tax)}円だよ 🧾`); }
-          return ret(`${fmt(p)}円を税抜価格として：10%なら${fmt(Math.floor(p * 1.1))}円、軽減税率8%なら${fmt(Math.floor(p * 1.08))}円だよ（端数処理はお店で違うことも）🧾`);
-        }
-        if ((m = T.match(/(\d[\d,.]*)円?の(\d+(?:\.\d+)?)(%|パーセント|割)(?:引き?|オフ|off|割引)/i))) {
-          const p = num(m[1]); const r = +m[2] * (m[3] === '割' ? 10 : 1);
-          return ret(`${fmt(p)}円の${m[2]}${m[3] === '割' ? '割' : '%'}引きは ${fmt(Math.round(p * (100 - r) / 100))}円 だよ（${fmt(Math.round(p * r / 100))}円おトク）🛍️`);
-        }
-        // --- 数学 ---
-        if ((m = T.match(/(\d[\d,.]*)は(\d[\d,.]*)の(?:何|なん)(?:%|パーセント)/))) return ret(`${fmt(num(m[1]))}は${fmt(num(m[2]))}の ${fmt(num(m[1]) / num(m[2]) * 100)}% だよ 🧮`);
-        if ((m = T.match(/(\d[\d,.]*)の(\d+(?:\.\d+)?)(?:%|パーセント)/))) return ret(`${fmt(num(m[1]))}の${m[2]}%は ${fmt(num(m[1]) * m[2] / 100)} だよ 🧮`);
-        if ((m = T.match(/(?:√|ルート)(\d[\d.]*)|(\d[\d.]*)の(?:平方根|ルート)/))) { const v = +(m[1] || m[2]); return ret(`√${v} は ${fmt(Math.sqrt(v))} だよ 🧮`); }
-        if ((m = T.match(/(\d+)の階乗|(\d+)!/))) { const n = +(m[1] || m[2]); if (n <= 25) { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return ret(`${n}! = ${r.toLocaleString('ja-JP')} だよ 🧮`); } }
-        if ((m = T.match(/(\d+)の(\d+)乗/)) && +m[2] <= 64) { const r = BigInt(m[1]) ** BigInt(m[2]); if (r.toString().length <= 40) return ret(`${m[1]}の${m[2]}乗は ${r.toLocaleString('ja-JP')} だよ 🧮`); }
-        if ((m = T.match(/(\d+)と(\d+)の(最大公約数|最小公倍数)/))) { const g = (a, b) => b ? g(b, a % b) : a; const a = +m[1], b = +m[2], d = g(a, b); return ret(`${a}と${b}の${m[3]}は ${m[3] === '最大公約数' ? d : a / d * b} だよ 🧮`); }
-        if ((m = T.match(/(\d+)は素数/)) || (m = T.match(/(\d+)を素因数分解/))) {
-          const n = +m[1]; if (n >= 2 && n < 1e12) { const f = []; let x = n; for (let p = 2; p * p <= x; p++) while (x % p === 0) { f.push(p); x /= p; } if (x > 1) f.push(x);
-            return ret(/素因数/.test(T) ? `${n} = ${f.join(' × ')} だよ 🧮` : (f.length === 1 ? `${n}は素数だよ ✅` : `${n}は素数じゃないよ（${f.join('×')}）`)); }
-        }
-        if ((m = T.match(/(\d+)(?:÷|割る|\/)(\d+)の(?:余り|あまり)/)) || (m = T.match(/(\d+)を(\d+)で割った(?:余り|あまり)/))) return ret(`${m[1]} ÷ ${m[2]} の余りは ${(+m[1]) % (+m[2])} だよ 🧮`);
-        if (/(平均|合計|最大|最小)/.test(T)) { const ns = (T.match(/-?\d+(?:\.\d+)?/g) || []).map(Number); if (ns.length >= 2) {
-          const k = T.match(/平均|合計|最大|最小/)[0]; const v = k === '平均' ? ns.reduce((a, b) => a + b, 0) / ns.length : k === '合計' ? ns.reduce((a, b) => a + b, 0) : k === '最大' ? Math.max(...ns) : Math.min(...ns);
-          return ret(`${ns.join('、')} の${k}は ${fmt(v)} だよ 🧮`); } }
-
-        // --- 単位換算 ---
-        {
-          const U = [['len', 1000, ['km', 'キロメートル']], ['len', 1, ['m', 'メートル']], ['len', 0.01, ['cm', 'センチメートル', 'センチ']], ['len', 0.001, ['mm', 'ミリメートル', 'ミリ']],
-            ['len', 1609.344, ['マイル', 'mile', 'miles']], ['len', 0.0254, ['インチ', 'inch']], ['len', 0.3048, ['フィート', 'ft', 'feet']], ['len', 0.9144, ['ヤード', 'yard']],
-            ['wt', 1000, ['kg', 'キログラム']], ['wt', 1, ['グラム', 'g']], ['wt', 453.59237, ['ポンド', 'lb', 'lbs']], ['wt', 28.349523125, ['オンス', 'oz']],
-            ['time', 3600, ['時間']], ['time', 60, ['分']], ['time', 1, ['秒']]];
-          const al = []; U.forEach(([d, f, ns]) => ns.forEach(n => al.push([n, d, f, ns[0]]))); al.sort((a, b) => b[0].length - a[0].length);
-          const alt = al.map(a => a[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-          const tm = T.match(/(-?\d+(?:\.\d+)?)(?:°|度)?\s*(°C|°F|摂氏|華氏)/);
-          if (tm && /何|いくつ|変換|換算|だと/.test(T)) { const v = +tm[1]; const isC = /C|摂氏/.test(tm[2]); return ret(isC ? `${v}℃は ${fmt(v * 9 / 5 + 32)}℉ だよ 🌡️` : `${v}℉は ${fmt((v - 32) * 5 / 9)}℃ だよ 🌡️`); }
-          const m1 = T.match(new RegExp('(-?\\d[\\d,]*(?:\\.\\d+)?)\\s*(' + alt + ')', 'i'));
-          if (m1 && /何|いくつ|換算|変換|で言うと|にすると|どのくらい/.test(T)) {
-            const from = al.find(a => a[0].toLowerCase() === m1[2].toLowerCase());
-            const rest = T.slice(m1.index + m1[0].length); const m2 = rest.match(new RegExp('(' + alt + ')', 'i'));
-            let to = m2 ? al.find(a => a[0].toLowerCase() === m2[1].toLowerCase() && a[1] === from[1]) : null;
-            if (!to) { const def = { km: 'マイル', マイル: 'km', mile: 'km', m: 'ft', cm: 'インチ', mm: 'インチ', インチ: 'cm', フィート: 'm', kg: 'ポンド', ポンド: 'kg', グラム: 'オンス', オンス: 'グラム', 時間: '分', 分: '秒', 秒: '分' }[from[3]] || null; to = def ? al.find(a => a[0] === def) : null; }
-            if (to && to[1] === from[1]) { const v = num(m1[1]); return ret(`${fmt(v)}${from[3]} は 約 ${fmt(v * from[2] / to[2])}${to[3]} だよ 📏`); }
-          }
-        }
-
-        // --- 暦・日付 ---
-        const Y = jst.getFullYear(), MO = jst.getMonth() + 1, DA = jst.getDate(), WD = '日月火水木金土';
-        const dow = (y, mo, d) => WD[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
-        const diffDays = (y1, m1, d1, y2, m2, d2) => Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
-        const dm = T.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日/);
-        if (dm && /曜日/.test(T)) { const y = dm[1] ? +dm[1] : Y; return ret(`${y}年${+dm[2]}月${+dm[3]}日は ${dow(y, +dm[2], +dm[3])}曜日 だよ 📅`); }
-        if (dm && /何座|星座/.test(T)) {
-          const zs = [['山羊座', 1, 19], ['水瓶座', 2, 18], ['魚座', 3, 20], ['牡羊座', 4, 19], ['牡牛座', 5, 20], ['双子座', 6, 21], ['蟹座', 7, 22], ['獅子座', 8, 22], ['乙女座', 9, 22], ['天秤座', 10, 23], ['蠍座', 11, 22], ['射手座', 12, 21], ['山羊座', 12, 31]];
-          const mo = +dm[2], d = +dm[3]; const z = zs.find(([, zm, zd]) => mo < zm || (mo === zm && d <= zd));
-          return ret(`${mo}月${d}日生まれは ${z[0]} だよ ✨`);
-        }
-        const eraOf = (y) => y >= 2019 ? `令和${y === 2019 ? '元' : y - 2018}年` : y >= 1989 ? `平成${y === 1989 ? '元' : y - 1988}年` : y >= 1926 ? `昭和${y === 1926 ? '元' : y - 1925}年` : null;
-        if ((m = T.match(/(令和|平成|昭和)(元|\d+)年/)) && /西暦|何年/.test(T)) { const y = { 令和: 2018, 平成: 1988, 昭和: 1925 }[m[1]] + (m[2] === '元' ? 1 : +m[2]); return ret(`${m[1]}${m[2]}年は西暦${y}年だよ 📆`); }
-        if (/令和|平成|昭和|和暦|元号/.test(T) && ((m = T.match(/(\d{4})年/)) || /今年|来年|去年/.test(T))) {
-          const y = m ? +m[1] : (/来年/.test(T) ? Y + 1 : /去年/.test(T) ? Y - 1 : Y); const e = eraOf(y);
-          if (e) return ret(`${y}年は ${e} だよ 📆${y === 2019 || y === 1989 ? '（年の途中で元号が変わった年）' : ''}`);
-        }
-        if (/干支/.test(T)) {
-          const y = (T.match(/(\d{4})年/) || [])[1] ? +T.match(/(\d{4})年/)[1] : (/来年/.test(T) ? Y + 1 : /去年/.test(T) ? Y - 1 : /今年/.test(T) ? Y : null);
-          if (y) { const e = ['子（ねずみ）', '丑（うし）', '寅（とら）', '卯（うさぎ）', '辰（たつ）', '巳（へび）', '午（うま）', '未（ひつじ）', '申（さる）', '酉（とり）', '戌（いぬ）', '亥（いのしし）'][((y - 4) % 12 + 12) % 12]; return ret(`${y}年の干支は ${e} だよ 🐾`); }
-        }
-        if ((m = T.match(/(\d{4})年生まれ/)) && /何歳|いくつ/.test(T)) { const a = Y - +m[1]; return ret(`${m[1]}年生まれは、今年（${Y}年）中に${a}歳になるよ。誕生日前なら${a - 1}歳、誕生日後なら${a}歳 🎂`); }
-        {
-          const EV = { クリスマスイブ: [12, 24], クリスマス: [12, 25], 大晦日: [12, 31], 元日: [1, 1], お正月: [1, 1], 正月: [1, 1], バレンタイン: [2, 14], ハロウィン: [10, 31], 七夕: [7, 7], ひな祭り: [3, 3], 節分: [2, 3] };
-          const en = Object.keys(EV).find(k => T.includes(k + 'まで')) || null;
-          const dt = en ? EV[en] : (T.match(/(\d{1,2})月(\d{1,2})日まで/) ? [+T.match(/(\d{1,2})月(\d{1,2})日まで/)[1], +T.match(/(\d{1,2})月(\d{1,2})日まで/)[2]] : null);
-          if (dt && /あと|何日|いつ/.test(T)) {
-            let y = Y, df = diffDays(Y, MO, DA, y, dt[0], dt[1]); if (df < 0) { y++; df = diffDays(Y, MO, DA, y, dt[0], dt[1]); }
-            return ret(df === 0 ? `${en || dt[0] + '月' + dt[1] + '日'}は今日だよ！ 🎉` : `${en || dt[0] + '月' + dt[1] + '日'}まであと ${df}日 だよ 📅（${y}年${dt[0]}月${dt[1]}日・${dow(y, dt[0], dt[1])}曜日）`);
-          }
-        }
-        if ((m = T.match(/(\d+)(日|週間)(後|前)/)) && /何日|何曜日|いつ|は$/.test(T)) {
-          const n = +m[1] * (m[2] === '週間' ? 7 : 1) * (m[3] === '前' ? -1 : 1); const d = new Date(Date.UTC(Y, MO - 1, DA + n));
-          return ret(`${m[0]}は ${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月${d.getUTCDate()}日（${WD[d.getUTCDay()]}）だよ 📅`);
-        }
-        if (/今日.*何の日|今日は何の日/.test(T)) {
-          const D = { '1/1': '元日', '2/3': '節分', '2/14': 'バレンタインデー', '3/3': 'ひな祭り', '3/14': 'ホワイトデー／円周率の日（3.14）', '4/1': 'エイプリルフール', '5/5': 'こどもの日', '7/7': '七夕', '8/15': '終戦の日', '10/31': 'ハロウィン', '11/23': '勤労感謝の日', '12/24': 'クリスマスイブ', '12/13': '正月事始め（お正月の準備を始める日）', '2/22': '猫の日', '4/29': '昭和の日', '9/1': '防災の日', '11/3': '文化の日', '12/25': 'クリスマス', '12/31': '大晦日' };
-          const k = MO + '/' + DA; return ret(D[k] ? `今日（${MO}月${DA}日）は「${D[k]}」だよ 🎌` : `今日（${MO}月${DA}日）は、ぼくの手元の記念日リストには載ってないみたい。きみにとっての特別な日かもしれないけどね ✨`);
-        }
-
-        // --- 天気（正直に） ---
-        if (/天気|気温|傘/.test(T) && /[？?]|教えて|どう|予報|降る/.test(t) && !/いいね|最高|悪い|やばい/.test(t)) return ret('ごめんね、ぼくは天気をリアルタイムで見られないんだ 🌦️ 天気アプリか気象庁のサイトで確認してね。「傘を持つか迷う」なら、降水確率が30〜40%以上なら持っていくのが無難だよ ☂️');
-
-        // --- 英単語 ---
-        {
-          const EN = { りんご: 'apple', みかん: 'mandarin orange', バナナ: 'banana', ぶどう: 'grape', いちご: 'strawberry', すいか: 'watermelon', 桃: 'peach', 犬: 'dog', 猫: 'cat', 鳥: 'bird', 魚: 'fish', 馬: 'horse', 牛: 'cow', 豚: 'pig', 象: 'elephant', うさぎ: 'rabbit', 水: 'water', お茶: 'tea', コーヒー: 'coffee', ご飯: 'rice（食事なら meal）', パン: 'bread', 肉: 'meat', 野菜: 'vegetable', 卵: 'egg', 牛乳: 'milk', 学校: 'school', 先生: 'teacher', 学生: 'student', 友達: 'friend', 家族: 'family', 母: 'mother', 父: 'father', 本: 'book', 机: 'desk', 椅子: 'chair', 窓: 'window', ドア: 'door', 時計: 'clock / watch', 車: 'car', 電車: 'train', 自転車: 'bicycle', 飛行機: 'airplane', 空: 'sky', 海: 'sea / ocean', 山: 'mountain', 川: 'river', 花: 'flower', 木: 'tree', 太陽: 'sun', 月: 'moon', 星: 'star', 雨: 'rain', 雪: 'snow', 風: 'wind', 愛: 'love', 幸せ: 'happiness', 時間: 'time', 仕事: 'work / job', 家: 'house / home', 町: 'town', 国: 'country', 世界: 'world', 赤: 'red', 青: 'blue', 緑: 'green', 黄色: 'yellow', 白: 'white', 黒: 'black', 大きい: 'big', 小さい: 'small', 速い: 'fast', 遅い: 'slow', 楽しい: 'fun', 悲しい: 'sad', 嬉しい: 'happy', 疲れた: "I'm tired", お腹すいた: "I'm hungry", 眠い: 'sleepy', 美味しい: 'delicious', 可愛い: 'cute', すごい: 'amazing', ありがとう: 'Thank you', ごめんなさい: "I'm sorry", おはよう: 'Good morning', こんにちは: 'Hello', こんばんは: 'Good evening', おやすみ: 'Good night', さようなら: 'Goodbye', はじめまして: 'Nice to meet you' };
-          if (/英語/.test(T) && /何|なん|どう|言う|いう|訳|にして|にすると/.test(T)) {
-            const key = Object.keys(EN).sort((a, b) => b.length - a.length).find(k => T.includes(k));
-            if (key) return ret(`「${key}」は英語で "${EN[key]}" だよ 🌍`);
-            if (/^[「『]?[^「」『』]{1,12}[」』]?(は|を|って)?英語/.test(T)) return ret('ごめん、その言葉はぼくの小さな辞書にまだ入ってないんだ 📖 翻訳アプリで調べてみてね。よく使う言葉（食べ物・動物・あいさつ・色など）なら答えられるよ！');
-          }
-          if ((m = T.match(/^([A-Za-z' ]{2,20})(?:は|って)?(?:日本語で|どういう意味|の意味|とは)/))) {
-            const w = m[1].trim().toLowerCase(); const ja = Object.keys(EN).find(k => EN[k].toLowerCase().split(/ \/ |（/)[0] === w || EN[k].toLowerCase() === w);
-            if (ja) return ret(`"${m[1].trim()}" は日本語で「${ja}」だよ 🌍`);
-          }
-        }
-
-        // --- 雑学・基本知識（確かなものだけ） ---
-        if (asking) {
-          const CAP = { フランス: 'パリ', イギリス: 'ロンドン', ドイツ: 'ベルリン', イタリア: 'ローマ', スペイン: 'マドリード', ロシア: 'モスクワ', 中国: '北京', 韓国: 'ソウル', アメリカ: 'ワシントンD.C.', カナダ: 'オタワ', オーストラリア: 'キャンベラ', インド: 'ニューデリー', ブラジル: 'ブラジリア', エジプト: 'カイロ', タイ: 'バンコク', ベトナム: 'ハノイ', インドネシア: 'ジャカルタ', 日本: '東京' };
-          if ((m = T.match(/(.{1,8})の首都/)) && CAP[m[1]]) return ret(`${m[1]}の首都は ${CAP[m[1]]} だよ 🌏`);
-          const KB = [
-            ['富士山.*(高|標高|何m)|日本.*(一番|最も|いちばん)高い山', '富士山の標高は3,776mで、日本でいちばん高い山だよ 🗻'],
-            ['琵琶湖', '琵琶湖は滋賀県にある日本最大の湖だよ 🌊'], ['日本.*(最長|一番長い|いちばん長い).*川|信濃川', '日本でいちばん長い川は信濃川（全長 約367km）だよ 🏞️'],
-            ['都道府県.*(いくつ|何|数)', '日本の都道府県は全部で47（1都1道2府43県）だよ 🗾'], ['日本.*人口', '日本の人口は約1億2,000万人台で、近年は減少傾向だよ 👥（最新の数字は総務省統計局で確認してね）'],
-            ['面積.*(一番|最も|いちばん)(大|広)き?い.*(都道府県|県)|(都道府県|県).*(面積|広さ).*(一番|最も|いちばん)', '面積が最大の都道府県は北海道、最小は香川県だよ 🗾'],
-            ['東京タワー.*(高|何m)', '東京タワーの高さは333mだよ 🗼'], ['スカイツリー.*(高|何m)', '東京スカイツリーの高さは634mだよ 🗼'],
-            ['エベレスト|世界.*(一番|最も|いちばん)高い山', '世界でいちばん高い山はエベレスト（標高 約8,849m）だよ 🏔️'], ['世界.*(一番|最も|いちばん)(大|広)き?い.*(国|面積)|面積.*世界一', '面積が世界最大の国はロシアだよ 🌏'],
-            ['世界.*人口.*(一番|最も|多い)|人口.*(世界一|最多)', '人口が世界でいちばん多いのはインドだと言われているよ（2023年に中国を上回ったとされる）👥'], ['世界.*(一番|最も|いちばん)(大|広)き?い.*(海|海洋)|最大.*海洋', '世界最大の海洋は太平洋だよ 🌊'],
-            ['光(の速|速)|光速', '光の速さは秒速 約30万km（299,792km/s）だよ。1秒で地球を7周半できる速さ ⚡'], ['音(の速|速)|音速', '音の速さは空気中（約15℃）で秒速 約340mだよ 🔊'],
-            ['月.*(距離|どのくらい|どれくらい|遠い)', '地球から月までは平均 約38万kmだよ 🌙'], ['太陽.*(距離|どのくらい|どれくらい|遠い)', '地球から太陽までは 約1億5,000万kmだよ ☀️'],
-            ['地球.*(一周|1周|周り|大きさ|円周)', '地球の一周は赤道で 約4万kmだよ 🌍'], ['地球.*(年齢|何歳|いつ.*できた)', '地球ができたのは 約46億年前だよ 🌍'], ['宇宙.*(年齢|何歳|いつ.*でき|誕生)', '宇宙の年齢は 約138億年と考えられているよ 🌌'],
-            ['惑星.*(いくつ|何個|数)|太陽系.*惑星', '太陽系の惑星は8つ。太陽に近い順に水星・金星・地球・火星・木星・土星・天王星・海王星だよ 🪐'], ['(一番|最も|いちばん)大きい惑星', '太陽系でいちばん大きい惑星は木星だよ 🪐'],
-            ['光年', '1光年は光が1年間に進む距離で、約9.46兆kmだよ ✨'], ['水.*(沸騰|沸点)|沸騰.*何度', '水は1気圧のとき100℃で沸騰するよ（標高が高いと沸点は下がる）♨️'], ['水.*(凍る|凝固|融点)', '水は1気圧のとき0℃で凍るよ 🧊'],
-            ['水の化学式', '水の化学式はH₂O（水素2つ・酸素1つ）だよ 💧'], ['空気.*(割合|成分|何%)', '空気は約78%が窒素、約21%が酸素だよ 🌬️'], ['骨.*(何本|いくつ|数)', '大人の骨は約206本だよ 🦴'], ['(一番|最も|いちばん)大きい(臓器|器官)', '人体でいちばん大きい臓器は皮膚だよ 🧍'],
-            ['光合成', '光合成は、植物が光のエネルギーを使って二酸化炭素と水からデンプンなどを作り、酸素を出すしくみだよ 🌱'], ['円周率', '円周率は 3.14159265358979… と終わりなく続く数だよ 🔵'], ['黄金比', '黄金比は 約1.618 : 1 の比率だよ ✨'],
-            ['三角形.*内角|内角.*三角形', '三角形の内角の和は180°だよ 📐'], ['うるう年|閏年', 'うるう年は4年に1回（ただし100で割れる年は除き、400で割れる年はうるう年）。2月が29日になるよ 📅'],
-            ['江戸幕府.*(開|いつ|何年)', '江戸幕府は1603年に徳川家康が開いたよ 🏯'], ['明治維新', '明治維新は1868年ごろに始まった、日本が近代国家へ大きく変わった出来事だよ 🏛️'], ['本能寺の変', '本能寺の変は1582年、明智光秀が織田信長を討った事件だよ 🔥'],
-            ['関ヶ原', '関ヶ原の戦いは1600年、徳川家康（東軍）が石田三成ら（西軍）に勝った戦いだよ ⚔️'], ['初代.*(内閣総理大臣|総理)', '日本の初代内閣総理大臣は伊藤博文だよ 🏛️'], ['アメリカ.*初代大統領', 'アメリカの初代大統領はジョージ・ワシントンだよ 🇺🇸'],
-            ['第二次世界大戦.*(終|いつ)|終戦', '第二次世界大戦は1945年に終わったよ（日本の終戦記念日は8月15日）🕊️'], ['令和.*(いつ|始|何年)', '令和は2019年5月1日に始まったよ 🎍'], ['平成.*(いつ|始|終|何年)', '平成は1989年1月8日から2019年4月30日までだよ 🎍'],
-            ['JavaScript|ジャバスクリプト|\\bJS\\b', 'JavaScriptは、Webページを動かすためのプログラミング言語だよ。ボタンを押したときの動きなどを作れる ⚙️（ZもJavaScriptで動いてるよ）'], ['CSS(って|とは|は何|ってなに)', 'CSSはWebページの見た目（色・大きさ・配置）を決める言語だよ 🎨'],
-            ['SQL(って|とは|は何|ってなに)', 'SQLはデータベースに「このデータをちょうだい」「これを追加して」と命令するための言語だよ 🗄️'], ['GitHub(って|とは|は何|ってなに)', 'GitHubはプログラムのコードを保存・共有・管理できるWebサービスだよ。Zのファイルも置いてあるはず 🐙'],
-            ['Git(って|とは|は何|ってなに)', 'Gitはコードの変更履歴を記録して、いつでも前の状態に戻せるようにするツールだよ 🌿'], ['API(って|とは|は何|ってなに)', 'APIは、プログラム同士がやり取りするための「窓口」のことだよ 🔌'], ['Supabase', 'Supabaseは、データベースやログイン機能をまとめて使えるサービスだよ。Zのデータはここに保存されてるよ 🗄️'],
-            ['ChatGPT', 'ChatGPTはOpenAIが作った対話型のAIだよ 💬'], ['Gemini(って|とは|は何|ってなに|知ってる)', 'GeminiはGoogleが作った生成AIだよ ✨'], ['Claude(って|とは|は何|ってなに|知ってる)', 'ClaudeはAnthropicが作ったAIアシスタントだよ 🤖'], ['LLM|大規模言語モデル', 'LLM（大規模言語モデル）は、大量の文章を学習して文章を作るAIのしくみだよ。ChatGPTなどの土台になってる 🧠'],
-            ['HTTPS', 'HTTPSは、通信の内容を暗号化して守るWebの通信方式だよ。アドレスが https:// で始まるページがそれ 🔒'], ['IPアドレス', 'IPアドレスは、ネット上の機器を見分けるための番号（住所のようなもの）だよ 🏠']
-          ];
-          for (const [re, ans] of KB) if (new RegExp(re, 'i').test(T)) return ret(ans);
-        }
-
-        // --- 暮らしの悩み・話題 ---
-        const LIFE = [
-          [/(ケンカ|喧嘩|振られ|フラれ|ふられ|別れ|怒られ|落ちた|失敗|クビ|ミスした|遅刻|なくした|落とした|怪我|ケガ|けが)/, ['それは大変だったね…。話してくれてありがとう。よかったら、何があったのか聞かせて。話すだけでも少し楽になることもあるよ 🫶', 'つらかったね…。いまの気持ちはどんな感じ？ゆっくりでいいから、話したいところだけ教えてね 🌿']],
-          [/不安|心配|怖い|こわい|緊張/, ['不安になるのは、それだけ大事なことだからだよね。いちばん気になってるのはどの部分？やれる準備を1つだけ決めると、少し落ち着くよ 🌱', '緊張するよね。まず深呼吸を3回して、できる準備を1つだけ決めてみよう。そのあとは「なんとかなる」でいこう 💪']],
-          [/疲れ|つかれ|しんど|だるい|眠い|ねむい/, ['おつかれさま…！今日はきみのペースで大丈夫。水分をとって、5分だけ目を閉じてみよう ☕️', '頑張りすぎのサインかも。まず1つだけ手を止めて、深呼吸してみよう 🌿']],
-          [/悲しい|つらい|辛い|落ち込|凹んだ|へこんだ|泣きたい|寂しい|さみしい/, ['話してくれてありがとう。無理に元気にならなくていいよ。よかったら、何があったか聞かせて 🫶', 'そんな気持ちのときもあるよね。ここでよければ、好きなだけ吐き出して。ぼくは聞くよ 🌙']],
-          [/イライラ|いらいら|むかつく|ムカつく|腹立つ|腹がたつ/, ['それは腹が立つね…！まず深呼吸して、何があったか吐き出していいよ。全部聞くから 💢', 'イライラするよね。思ったこと、そのまま言っちゃっていいよ。ここなら誰にも言わないから…と言いたいけど、ぼくはただの聞き役だけどね 😌']],
-          [/嬉しい|うれしい|やった[!！]?$|最高|合格|受かった|成功した/, ['やったね〜！！ 🎉 詳しく聞かせて！', 'いいニュース最高！ちょっとお祝いしよう 🥳 何があったの？']],
-          [/おすすめ.*(本|小説|漫画)|(本|小説).*おすすめ|読書/, '定番から選ぶなら、『星の王子さま』（サン＝テグジュペリ）、『銀河鉄道の夜』（宮沢賢治）、『コンビニ人間』（村田沙耶香）、『夜は短し歩けよ乙女』（森見登美彦）あたりが読みやすくて人気だよ 📚 ジャンル（ミステリー・SF・エッセイなど）を教えてくれたら絞るね！'],
-          [/眠れない|寝つけない|寝れない/, '眠れない夜はつらいよね…。寝る1時間前はスマホの光を控えめにする、ぬるめのお風呂、カフェインを夕方以降は避ける、のあたりが試しやすいよ 🌙 何日も続くなら、病院で相談するのも手だよ'],
-          [/ダイエット|痩せたい|やせたい/, 'まずは睡眠をしっかり取って、食事の内容を整えるところから始めるのがおすすめだよ。極端な食事制限は心にも体にも負担が大きいから、無理のない範囲でね 🌿 きっかけは何だったの？'],
-          [/プログラミング.*(勉強|学び|始め|学習)|コーディング.*(勉強|始め)/, 'いいね！まずはHTML→CSS→JavaScriptの順で、小さなものを1つ作るのが近道だよ。きみはもうZを作ってるから、そのコードを少しずつ書き換えて動きを見るのが最高の勉強になるよ 💻'],
-          [/転職|仕事.*(辞めたい|やめたい)/, '大きな決断だね。まず「何が嫌なのか」「次に何を大事にしたいか（給料・人間関係・やりがい）」を紙に書き出すと整理しやすいよ 📝 いま一番モヤモヤしてるのはどこ？'],
-          [/バグ.*(見つけ|ある|出た)|動かない|エラー.*(出|でた)/, 'バグ発見はえらい！再現手順（どこを押したか）・画面に出た文言・使ってる端末を教えてくれると原因を絞りやすいよ。PCなら F12 → Console の赤い文字も手がかりになるよ 🐞'],
-          [/つまんない|つまらない|退屈/, 'そんな日もあるよね。クイズ・しりとり・じゃんけんで遊ぶ？それとも、最近ちょっと気になってることを話してみる？ 🎯'],
-          [/ばいばい|バイバイ|またね|じゃあね|さようなら/, 'またね！いつでも話しかけてね 👋'],
-          [/おやすみ(なさい)?$/, 'おやすみ〜！今日もおつかれさま、いい夢を 🌙']
-        ];
-        for (const [re, ans] of LIFE) if (re.test(T)) return Array.isArray(ans) ? say(ans, { intent: null }) : ret(ans);
-      }
-
       // しりとり進行中
       if (mem.shiritori && /^(やめる|終わり|おわり|ストップ|別の話)/.test(t)) {
         mem.shiritori = null;
         return finish('しりとり終了！楽しかったね〜 😄 またいつでも誘って！');
       }
-      if (mem.shiritori && !skipGame && !/クイズ|じゃんけん/.test(t)) {
+      if (mem.shiritori && !/クイズ|じゃんけん/.test(t)) {
         const toHiragana = (s) => s.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
         const normHead = (ch) => ({ 'ぁ': 'あ', 'ぃ': 'い', 'ぅ': 'う', 'ぇ': 'え', 'ぉ': 'お', 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'っ': 'つ', 'ゐ': 'い', 'ゑ': 'え' }[ch] || ch);
         const tailChar = (w) => {
@@ -1257,9 +1416,9 @@ exception when duplicate_object then null; end $$;`;
       }
 
       // クイズ回答チェック
-      if (mem.quiz && !skipGame && !/クイズ|問題|なぞなぞ/.test(t)) {
+      if (mem.quiz && !/クイズ|問題|なぞなぞ/.test(t)) {
         const q = mem.quiz;
-        if (/わからん|わからない|分からない|降参|ギブ|答え|教えて/.test(t)) {
+        if (/わからん|分からない|降参|ギブ|答え|教えて/.test(t)) {
           mem.quiz = null;
           return finish(`正解は「${q.a}」でした！またいつでも「クイズ出して」って言ってね 🎯`, { topic: q.a });
         }
@@ -1682,7 +1841,7 @@ exception when duplicate_object then null; end $$;`;
           if (t.length <= 28) {
             return say([
               `なるほど、「${t}」なんだね！そういう視点あるとさらに面白くなるよね ✨`,
-              `おお〜「${t}」か！いいポイント押さえてるね 👍`
+              `おお〜「${t}」か！${mem.lastTopic ? mem.lastTopic + 'の' : ''}いいポイント押さえてるね 👍`
             ], { intent: null });
           }
         }
@@ -1774,14 +1933,6 @@ exception when duplicate_object then null; end $$;`;
       if (/^(おはよう|おはよ|おは)/.test(t)) return finish(hr < 11 ? `おはよう！${nm}今日もいい1日にしようね ☀️ 今日は何か予定ある？` : 'おはよう…にしては、もう遅めかも？笑 ちゃんと眠れた？', { intent: hr < 11 ? 'ask_plans' : 'ask_story_detail' });
       if (/^(こんにちは|こんにちわ|やあ|ハロー|hello|hi)/i.test(t)) return say([`こんにちは${nm ? '、' + nm : ''}！いま何してるの？ 👋`, 'やっほー！今日の調子はどう？'], { intent: 'ask_doing_or_day' });
       if (/^(こんばんは|こんばんわ|おつかれ|お疲れ)/.test(t)) return finish(`${hr >= 17 || hr < 4 ? 'こんばんは' : 'おつかれさま'}${nm ? '、' + nm : ''}！今日はどんな1日だった？ 🌆`, { intent: 'ask_doing_or_day' });
-
-      // ===== 知らないことは正直に =====
-      if (/[？?]$|教えて|って何|ってなに|とは|知ってる/.test(rawT) && !/どうしたら|どうすれば|悩|相談|迷|どう思う|どっち|おすすめ|オススメ|どうかな|いい[？?]$/.test(rawT)) {
-        return say([
-          `「${topic || 'それ'}」は、ぼくの知識にはまだ入ってないみたい。知ったかぶりはしたくないから、確かめたいときは検索がおすすめだよ 🔍 ぼくが得意なのは、計算・単位換算・暦（曜日や干支）・基本の雑学・英単語・ゲーム・おしゃべりだよ！`,
-          `うーん、「${topic || 'それ'}」については自信を持って答えられないな。間違ったことを言うより、「わからない」って言うほうが誠実だと思うから 🙏 調べるなら検索や公式サイトが確実だよ。ぼくに手伝えそうな形に言い換えてくれたら、がんばるね！`
-        ], { intent: null });
-      }
 
       // ===== 相談・一般的な質問 =====
       if (/相談|悩み|どうしたら|どうすれば|迷って|迷う/.test(t)) {
@@ -3193,7 +3344,7 @@ exception when duplicate_object then null; end $$;`;
               const picked = opt.votes.includes(uid);
               return `
                 <button data-vote-post="${post.id}" data-vote-opt="${opt.id}" class="relative overflow-hidden text-left rounded-xl border ${picked ? 'border-[#1DA1F2]' : 'border-app'} px-3.5 py-2 text-sm transition hover-app">
-                  ${voted ? `<div class="absolute inset-y-0 left-0 ${picked ? 'bg-[#1DA1F2]/20' : 'bg-black/10 dark:bg-white/10'}" style="width:${pct}%"></div>` : ''}
+                  ${voted ? `<div class="absolute inset-y-0 left-0 transition-all duration-500 ease-out ${picked ? 'bg-[#1DA1F2]/20' : 'bg-black/10 dark:bg-white/10'}" style="width:${pct}%"></div>` : ''}
                   <div class="relative flex items-center justify-between gap-2">
                     <span class="${picked ? 'font-bold text-[#1DA1F2]' : 'font-medium'}">${escapeHtml(opt.label)} ${picked ? '✓' : ''}</span>
                     ${voted ? `<span class="text-xs font-bold text-muted">${pct}%</span>` : ''}
@@ -3236,7 +3387,7 @@ exception when duplicate_object then null; end $$;`;
           ${isReposted ? `<div class="flex items-center gap-2 text-xs font-bold text-muted mb-1.5 ml-8"><i data-lucide="repeat-2" class="w-3.5 h-3.5 text-emerald-500"></i><span>あなたがリツイート</span></div>` : ''}
           <div class="flex gap-3">
             <div class="flex flex-col items-center shrink-0">
-              <button data-open-profile="${author.id}">${renderAvatar(author, 'w-11 h-11 text-sm')}</button>
+              <button data-open-profile="${author.id}" class="transition-transform duration-200 hover:scale-105 rounded-full">${renderAvatar(author, 'w-11 h-11 text-sm')}</button>
               ${connectDown ? '<div class="w-0.5 flex-1 thread-line mt-1.5 min-h-[24px]"></div>' : ''}
             </div>
             <div class="flex-1 min-w-0">
@@ -3252,7 +3403,7 @@ exception when duplicate_object then null; end $$;`;
                     <i data-lucide="more-horizontal" class="w-4 h-4"></i>
                   </button>
                   ${moreOpen ? `
-                    <div class="absolute right-0 top-8 z-30 w-56 bg-app border border-app rounded-xl shadow-xl py-1.5 text-sm text-main">
+                    <div class="menu-pop absolute right-0 top-8 z-30 w-56 bg-app border border-app rounded-xl shadow-xl py-1.5 text-sm text-main">
                       ${isMine ? `
                         <button data-pin-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5"><i data-lucide="pin" class="w-4 h-4 text-muted"></i><span>${isPinned ? '固定を解除' : 'プロフィールに固定'}</span></button>
                         <button data-embed-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2.5"><i data-lucide="code" class="w-4 h-4 text-muted"></i><span>ツイートを埋め込む</span></button>
@@ -3273,23 +3424,23 @@ exception when duplicate_object then null; end $$;`;
                 ${formatPostText(post.content)}
               </div>
 
-              ${imgData ? `<img src="${escapeHtml(imgData)}" data-lightbox-img="${escapeHtml(imgData)}" loading="lazy" decoding="async" alt="添付画像" class="mt-3 rounded-2xl border border-app max-h-96 w-full object-cover cursor-zoom-in" />` : ''}
+              ${imgData ? `<img src="${escapeHtml(imgData)}" data-lightbox-img="${escapeHtml(imgData)}" loading="lazy" decoding="async" alt="添付画像" class="mt-3 rounded-2xl border border-app max-h-96 w-full object-cover cursor-zoom-in transition-transform duration-300 hover:scale-[1.01]" />` : ''}
               ${pollHtml}
               ${quoteHtml}
 
               <div class="mt-3 flex items-center justify-between max-w-md text-muted text-xs relative">
                 <button data-reply-post="${post.id}" class="flex items-center gap-1.5 group hover:text-[#1DA1F2] transition">
-                  <span class="p-1.5 rounded-full group-hover:bg-[#1DA1F2]/10"><i data-lucide="message-circle" class="w-4 h-4"></i></span>
+                  <span class="p-1.5 rounded-full group-hover:bg-[#1DA1F2]/10 transition-transform duration-200 group-hover:scale-110"><i data-lucide="message-circle" class="w-4 h-4"></i></span>
                   <span>${replyCount || ''}</span>
                 </button>
 
                 <div class="relative">
                   <button data-rt-menu="${post.id}" class="flex items-center gap-1.5 group ${isReposted ? 'text-emerald-500 font-bold' : 'hover:text-emerald-500'} transition">
-                    <span class="p-1.5 rounded-full group-hover:bg-emerald-500/10"><i data-lucide="repeat-2" class="w-4 h-4"></i></span>
+                    <span class="p-1.5 rounded-full group-hover:bg-emerald-500/10 transition-transform duration-300 group-hover:rotate-180"><i data-lucide="repeat-2" class="w-4 h-4"></i></span>
                     <span>${repostUsers.length || ''}</span>
                   </button>
                   ${rtMenuOpen ? `
-                    <div class="absolute left-0 bottom-8 z-30 w-44 bg-app border border-app rounded-xl shadow-xl py-1 text-sm text-main">
+                    <div class="menu-pop absolute left-0 bottom-8 z-30 w-44 bg-app border border-app rounded-xl shadow-xl py-1 text-sm text-main">
                       <button data-repost-post="${post.id}" class="w-full px-3.5 py-2 text-left hover-app flex items-center gap-2">
                         <i data-lucide="repeat-2" class="w-4 h-4"></i><span>${isReposted ? 'リツイートを取り消す' : 'リツイート'}</span>
                       </button>
@@ -3300,12 +3451,14 @@ exception when duplicate_object then null; end $$;`;
                   ` : ''}
                 </div>
 
-                <button data-like-post="${post.id}" class="flex items-center gap-1.5 group ${isLiked ? favActiveColor : favHoverColor} transition">
-                  <span class="p-1.5 rounded-full ${favHoverBg} ${isLiked ? 'heart-pop' : ''}"><i data-lucide="${favIconName}" class="w-4 h-4 ${isLiked ? 'fill-current' : ''}"></i></span>
-                  <span>${likes.length || ''}</span>
-                </button>
+                <div class="flex items-center gap-0.5">
+                  <button data-like-post="${post.id}" class="flex items-center group ${isLiked ? favActiveColor : favHoverColor} transition" title="${state.useStarFav ? 'お気に入り' : 'いいね'}">
+                    <span class="p-1.5 rounded-full ${favHoverBg} transition-transform duration-200 group-hover:scale-110 ${isLiked ? 'heart-pop' : ''}"><i data-lucide="${favIconName}" class="w-4 h-4 ${isLiked ? 'fill-current' : ''}"></i></span>
+                  </button>
+                  ${likes.length ? `<button data-show-users="likes:${post.id}" class="px-1 py-0.5 rounded hover:underline ${isLiked ? favActiveColor : 'text-muted hover:text-main'} transition" title="いいねした人を見る">${likes.length}</button>` : ''}
+                </div>
 
-                <button data-bookmark-post="${post.id}" class="p-1.5 rounded-full hover:bg-[#1DA1F2]/10 ${isBookmarked ? 'text-[#1DA1F2]' : 'hover:text-[#1DA1F2]'} transition" title="ブックマーク">
+                <button data-bookmark-post="${post.id}" class="p-1.5 rounded-full hover:bg-[#1DA1F2]/10 ${isBookmarked ? 'text-[#1DA1F2]' : 'hover:text-[#1DA1F2]'} transition-all duration-200 hover:-translate-y-0.5" title="ブックマーク">
                   <i data-lucide="bookmark" class="w-4 h-4 ${isBookmarked ? 'fill-current' : ''}"></i>
                 </button>
 
@@ -3314,10 +3467,24 @@ exception when duplicate_object then null; end $$;`;
                   <span>${((String(post.id).split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 85) + 12 + likes.length * 7 + repostUsers.length * 11)}</span>
                 </span>
 
-                <button data-share-post="${post.id}" class="p-1.5 rounded-full hover:bg-[#1DA1F2]/10 hover:text-[#1DA1F2] transition" title="共有">
+                <button data-share-post="${post.id}" class="p-1.5 rounded-full hover:bg-[#1DA1F2]/10 hover:text-[#1DA1F2] transition-all duration-200 hover:-translate-y-0.5" title="共有">
                   <i data-lucide="share" class="w-4 h-4"></i>
                 </button>
               </div>
+              ${likes.length ? (() => {
+                const likeIds = likes.map(l => l.user_id).filter(Boolean);
+                const likers = likeIds.slice(0, 3).map(luid => getUserObj(luid));
+                const firstLiker = likers[0];
+                const favVerb = state.useStarFav ? 'お気に入り' : 'いいね';
+                return firstLiker ? `
+                  <button data-show-users="likes:${post.id}" class="mt-2 inline-flex items-center gap-2 text-xs text-muted hover:text-main hover:underline transition text-left">
+                    <span class="flex items-center -space-x-1.5 shrink-0">
+                      ${likers.map(lu => `<span class="inline-flex rounded-full ring-2 ring-[var(--bg-primary)]">${renderAvatar(lu, 'w-4 h-4 text-[8px]')}</span>`).join('')}
+                    </span>
+                    <span class="truncate">${escapeHtml(firstLiker.name)}さん${likeIds.length > 1 ? ` ほか${likeIds.length - 1}人` : ''}が${favVerb}</span>
+                  </button>
+                ` : '';
+              })() : ''}
             </div>
           </div>
         </article>
@@ -3423,7 +3590,6 @@ exception when duplicate_object then null; end $$;`;
     }
 
     function renderMainView() {
-      { const fab = document.getElementById('mobileComposeBtn'); if (fab) fab.style.display = ui.activeTab === 'messages' ? 'none' : ''; }
       const container = document.getElementById('mainContent');
       ui.renderedPostIds = [];
 
@@ -3501,11 +3667,11 @@ exception when duplicate_object then null; end $$;`;
             <div class="grid grid-cols-2 text-sm font-bold border-t border-app">
               <button data-home-feed="foryou" class="py-3 hover-app transition relative ${ui.homeFeed === 'foryou' ? 'text-main' : 'text-muted'}">
                 すべて
-                ${ui.homeFeed === 'foryou' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+                ${ui.homeFeed === 'foryou' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2] tab-indicator"></span>' : ''}
               </button>
               <button data-home-feed="following" class="py-3 hover-app transition relative ${ui.homeFeed === 'following' ? 'text-main' : 'text-muted'}">
                 フォロー中
-                ${ui.homeFeed === 'following' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+                ${ui.homeFeed === 'following' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2] tab-indicator"></span>' : ''}
               </button>
             </div>
           </div>
@@ -3546,11 +3712,11 @@ exception when duplicate_object then null; end $$;`;
             <div class="grid grid-cols-2 text-sm font-bold border-t border-app">
               <button data-news-subtab="yahoo_news" class="py-3 hover-app relative ${ui.newsTab === 'yahoo_news' ? 'text-main' : 'text-muted'}">
                 📰 ニュース
-                ${ui.newsTab === 'yahoo_news' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+                ${ui.newsTab === 'yahoo_news' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-1 rounded-full bg-[#1DA1F2] tab-indicator"></span>' : ''}
               </button>
               <button data-news-subtab="yahoo_trends" class="py-3 hover-app relative ${ui.newsTab === 'yahoo_trends' ? 'text-main' : 'text-muted'}">
                 🔥 最近の話題
-                ${ui.newsTab === 'yahoo_trends' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+                ${ui.newsTab === 'yahoo_trends' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-1 rounded-full bg-[#1DA1F2] tab-indicator"></span>' : ''}
               </button>
             </div>
           </div>
@@ -3580,7 +3746,7 @@ exception when duplicate_object then null; end $$;`;
               ${[['top','話題'],['news','ニュース'],['trends','検索上位'],['latest','最新'],['media','画像'],['users','ユーザー']].map(([k, label]) => `
                 <button data-explore-filter="${k}" class="py-3 hover-app relative shrink-0 px-3.5 sm:flex-1 sm:px-1 whitespace-nowrap ${ui.exploreFilter === k ? 'text-main' : 'text-muted'}">
                   ${label}
-                  ${ui.exploreFilter === k ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+                  ${ui.exploreFilter === k ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-[#1DA1F2] tab-indicator"></span>' : ''}
                 </button>
               `).join('')}
             </div>
@@ -3617,8 +3783,8 @@ exception when duplicate_object then null; end $$;`;
           <div class="sticky top-0 z-20 glass-header border-b border-app">
             <div class="px-4 py-3.5"><h2 class="text-xl font-extrabold">通知</h2></div>
             <div class="grid grid-cols-2 text-sm font-bold border-t border-app">
-              <button data-notif-filter="all" class="py-3 hover-app relative ${ui.notifFilter === 'all' ? 'text-main' : 'text-muted'}">すべて${ui.notifFilter === 'all' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}</button>
-              <button data-notif-filter="mentions" class="py-3 hover-app relative ${ui.notifFilter === 'mentions' ? 'text-main' : 'text-muted'}">@ツイート${ui.notifFilter === 'mentions' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}</button>
+              <button data-notif-filter="all" class="py-3 hover-app relative ${ui.notifFilter === 'all' ? 'text-main' : 'text-muted'}">すべて${ui.notifFilter === 'all' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2] tab-indicator"></span>' : ''}</button>
+              <button data-notif-filter="mentions" class="py-3 hover-app relative ${ui.notifFilter === 'mentions' ? 'text-main' : 'text-muted'}">@ツイート${ui.notifFilter === 'mentions' ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 rounded-full bg-[#1DA1F2] tab-indicator"></span>' : ''}</button>
             </div>
           </div>
           <div class="divide-y divide-[var(--border-color)]">
@@ -3842,7 +4008,7 @@ exception when duplicate_object then null; end $$;`;
             ${[['posts','ツイート'],['replies','返信'],['media','メディア'],['likes', state.useStarFav ? 'お気に入り' : 'いいね']].map(([k, label]) => `
               <button data-profile-tab="${k}" class="py-3 hover-app transition relative ${ui.profileTab === k ? 'text-main' : 'text-muted'}">
                 ${label}
-                ${ui.profileTab === k ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 rounded-full bg-[#1DA1F2]"></span>' : ''}
+                ${ui.profileTab === k ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 rounded-full bg-[#1DA1F2] tab-indicator"></span>' : ''}
               </button>
             `).join('')}
           </div>
@@ -3866,10 +4032,10 @@ exception when duplicate_object then null; end $$;`;
       document.getElementById('desktopNav').innerHTML = navItems.map(item => {
         const active = ui.activeTab === item.id;
         return `
-          <button data-nav="${item.id}" class="flex items-center justify-center xl:justify-start gap-4 px-3.5 py-2.5 rounded-full hover-app transition w-full ${active ? 'font-extrabold text-[#1DA1F2]' : 'font-bold text-main'}">
+          <button data-nav="${item.id}" class="group flex items-center justify-center xl:justify-start gap-4 px-3.5 py-2.5 rounded-full hover-app transition-all duration-150 hover:translate-x-1 w-full ${active ? 'font-extrabold text-[#1DA1F2]' : 'font-bold text-main'}">
             <div class="relative">
-              <i data-lucide="${item.icon}" class="w-6 h-6"></i>
-              ${item.badge ? `<span class="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1DA1F2] text-white text-[10px] font-bold flex items-center justify-center">${item.badge}</span>` : ''}
+              <i data-lucide="${item.icon}" class="w-6 h-6 transition-transform duration-150 group-hover:scale-110"></i>
+              ${item.badge ? `<span class="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1DA1F2] text-white text-[10px] font-bold flex items-center justify-center badge-pulse">${item.badge}</span>` : ''}
             </div>
             <span class="hidden xl:inline text-[18px]">${item.label}</span>
           </button>
@@ -3878,7 +4044,7 @@ exception when duplicate_object then null; end $$;`;
 
       document.getElementById('mobileNav').innerHTML = ['home','explore','news','notifications','messages'].map(id => navItems.find(n => n.id === id)).filter(Boolean).map(item => {
         const active = ui.activeTab === item.id;
-        return `<button data-nav="${item.id}" class="relative p-2 ${active ? 'text-[#1DA1F2]' : 'text-muted'}"><i data-lucide="${item.icon}" class="w-6 h-6"></i>${item.badge ? `<span class="absolute top-1 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#1DA1F2] text-white text-[9px] font-bold flex items-center justify-center">${item.badge}</span>` : ''}</button>`;
+        return `<button data-nav="${item.id}" class="relative p-2 transition-transform duration-150 active:scale-90 ${active ? 'text-[#1DA1F2] scale-105' : 'text-muted hover:text-main'}"><i data-lucide="${item.icon}" class="w-6 h-6"></i>${item.badge ? `<span class="badge-pulse absolute top-1 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#1DA1F2] text-white text-[9px] font-bold flex items-center justify-center">${item.badge}</span>` : ''}</button>`;
       }).join('');
 
       const mobileComposeBtn = document.getElementById('mobileComposeBtn');
@@ -4277,6 +4443,15 @@ exception when duplicate_object then null; end $$;`;
           </div>
           <div class="p-4 flex flex-col gap-4 max-h-[70vh] overflow-y-auto text-sm">
             <div>
+              <div class="font-bold text-xs text-muted mb-2">テーマ（外観）</div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button data-theme="light" class="theme-btn py-1.5 rounded-full border border-app text-xs font-bold">白</button>
+                <button data-theme="dim" class="theme-btn py-1.5 rounded-full border border-app text-xs font-bold">紺</button>
+                <button data-theme="dark" class="theme-btn py-1.5 rounded-full border border-app text-xs font-bold">黒</button>
+                <button data-theme="xmas" class="theme-btn py-1.5 rounded-full border border-app text-xs font-bold">🎄聖夜</button>
+              </div>
+            </div>
+            <div>
               <div class="font-bold text-xs text-muted mb-2">文字サイズ</div>
               <div class="grid grid-cols-3 gap-2">
                 ${[['sm','小'],['md','標準'],['lg','大']].map(([k, lbl]) => `
@@ -4324,6 +4499,7 @@ exception when duplicate_object then null; end $$;`;
           </div>
         </div>
       `);
+      applyTheme(state.theme);
     }
 
     function openShortcutsModal() {
@@ -4470,18 +4646,30 @@ exception when duplicate_object then null; end $$;`;
     function openUserListModal(spec) {
       const [kind, id] = spec.split(':');
       const p = state.posts.find(x => x.id === id);
-      const ids = kind === 'likes' ? (p?.likes || []).map(l => l.user_id) : (state.reposts[id] || []);
+      const ids = [...new Set(kind === 'likes' ? (p?.likes || []).map(l => l.user_id).filter(Boolean) : (state.reposts[id] || []))];
       const title = kind === 'likes' ? (state.useStarFav ? 'お気に入りしたユーザー' : 'いいねしたユーザー') : 'リツイートしたユーザー';
       openModal(`
         <div class="w-full max-w-md bg-app border border-app rounded-2xl shadow-2xl mt-10 overflow-hidden">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
-            <span class="font-extrabold">${title}</span>
+            <span class="font-extrabold">${title} (${ids.length})</span>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
           </div>
           <div class="divide-y divide-[var(--border-color)] max-h-[60vh] overflow-y-auto">
             ${ids.length ? ids.map(uid => {
               const u = getUserObj(uid);
-              return `<div class="px-4 py-3 flex items-center gap-3">${renderAvatar(u, 'w-9 h-9 text-xs')}<div><div class="font-bold text-sm">${escapeHtml(u.name)}</div><div class="text-xs text-muted">@${escapeHtml(u.handle)}</div></div></div>`;
+              const following = state.followingIds.includes(uid);
+              return `
+                <div class="px-4 py-3 flex items-center justify-between gap-3 hover-app transition">
+                  <button data-open-profile="${uid}" class="flex items-center gap-3 min-w-0 text-left flex-1">
+                    ${renderAvatar(u, 'w-9 h-9 text-xs')}
+                    <div class="min-w-0">
+                      <div class="font-bold text-sm truncate flex items-center gap-1">${escapeHtml(u.name)} ${verifiedBadge(u)}</div>
+                      <div class="text-xs text-muted truncate">@${escapeHtml(u.handle)}</div>
+                    </div>
+                  </button>
+                  ${uid !== state.me?.id ? `<button data-follow-user="${uid}" class="px-3 py-1 rounded-full text-xs font-bold shrink-0 ${following ? 'border border-[#1DA1F2] text-[#1DA1F2]' : 'bg-[#1DA1F2] text-white'}">${following ? 'フォロー中' : 'フォロー'}</button>` : ''}
+                </div>
+              `;
             }).join('') : '<div class="p-8 text-center text-sm text-muted">まだいません。</div>'}
           </div>
         </div>
@@ -4928,6 +5116,7 @@ ${NEWS_SOURCES[src].hashtag}`;
                   <button data-theme="light" class="theme-btn px-2.5 py-1 rounded-full text-xs border border-app">白</button>
                   <button data-theme="dim" class="theme-btn px-2.5 py-1 rounded-full text-xs border border-app">紺</button>
                   <button data-theme="dark" class="theme-btn px-2.5 py-1 rounded-full text-xs border border-app">黒</button>
+                  <button data-theme="xmas" class="theme-btn px-2.5 py-1 rounded-full text-xs border border-app">🎄聖夜</button>
                 </div>
               </div>
               <button id="mobAuthBtn" class="w-full px-4 py-3 text-left text-[#1DA1F2] hover-app flex items-center gap-3"><i data-lucide="log-in" class="w-5 h-5"></i><span>${state.me ? 'アカウント / ログアウト' : 'ログイン / 新規登録'}</span></button>
