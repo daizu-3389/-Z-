@@ -807,7 +807,7 @@
         };
       payload.images = Object.fromEntries(Object.entries(state.images || {}).filter(([, v]) => !String(v).startsWith('data:')));
       try { localStorage.setItem(LOCAL_KEY, JSON.stringify(payload)); return; } catch (e) {}
-      try { delete payload.images; payload.dms = {}; payload.aiPosts = (payload.aiPosts || []).slice(0, 10); payload.scheduledPosts = (payload.scheduledPosts || []).map(s => ({ ...s, image: s.image && String(s.image).startsWith('data:') ? null : s.image })); localStorage.setItem(LOCAL_KEY, JSON.stringify(payload)); } catch (e) {}
+      try { delete payload.images; payload.dms = {}; payload.aiDms = (payload.aiDms || []).map(m => ({ ...m, image: m.image && String(m.image).startsWith('data:') ? null : m.image })); payload.groupChats = (payload.groupChats || []).map(g => ({ ...g, messages: (g.messages || []).map(m => ({ ...m, image: m.image && String(m.image).startsWith('data:') ? null : m.image })) })); payload.aiPosts = (payload.aiPosts || []).slice(0, 10); payload.scheduledPosts = (payload.scheduledPosts || []).map(s => ({ ...s, image: s.image && String(s.image).startsWith('data:') ? null : s.image })); localStorage.setItem(LOCAL_KEY, JSON.stringify(payload)); } catch (e) {}
     }
 
     const saved = loadExtras();
@@ -1162,6 +1162,7 @@ exception when duplicate_object then null; end $$;`;
       searchQuery: '',
       composePollOpen: false,
       composeImage: null,
+      dmImage: null,
       composeLocation: '',
       composeThreadItems: [''],
       replyScope: 'everyone',
@@ -1217,6 +1218,23 @@ exception when duplicate_object then null; end $$;`;
     }
 
     function safeImgUrl(u) { const s = String(u || '').trim(); return /^(https:\/\/|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(s) ? s : ''; }
+    const DM_IMG_PREFIX = '__Z_IMG__:';
+    function encodeDmPayload(text, imageUrl) {
+      const t = (text || '').trim();
+      const img = safeImgUrl(imageUrl);
+      if (!img) return t;
+      return `${DM_IMG_PREFIX}${img}${t ? '\n' + t : ''}`;
+    }
+    function parseDmPayload(rawContent) {
+      const raw = String(rawContent || '');
+      if (raw.startsWith(DM_IMG_PREFIX)) {
+        const nl = raw.indexOf('\n');
+        const img = nl === -1 ? raw.slice(DM_IMG_PREFIX.length) : raw.slice(DM_IMG_PREFIX.length, nl);
+        const text = nl === -1 ? '' : raw.slice(nl + 1);
+        return { text, image: safeImgUrl(img) || null };
+      }
+      return { text: raw, image: null };
+    }
     function safeHttpUrl(u) { const s = String(u || '').trim(); return /^https?:\/\//i.test(s) ? s : '#'; }
 
     function formatTimeAgo(ts) {
@@ -2655,7 +2673,8 @@ exception when duplicate_object then null; end $$;`;
         for (const m of dmRes.data) {
           const partnerId = m.sender_id === state.me.id ? m.receiver_id : m.sender_id;
           if (!nextDms[partnerId]) nextDms[partnerId] = [];
-          nextDms[partnerId].push({ id: m.id, senderId: m.sender_id, text: m.content, createdAt: new Date(m.created_at).getTime() });
+          const parsedDm = parseDmPayload(m.content);
+          nextDms[partnerId].push({ id: m.id, senderId: m.sender_id, text: parsedDm.text, image: parsedDm.image, createdAt: new Date(m.created_at).getTime() });
         }
         state.dms = nextDms;
       }
@@ -3162,20 +3181,22 @@ exception when duplicate_object then null; end $$;`;
       ta.remove();
     }
 
-    async function sendDm(targetUserId, text) {
+    async function sendDm(targetUserId, text, image = null) {
       if (ui.dmSending) return;
       const trimmed = (text || '').trim();
-      if (!trimmed) return;
+      const imgData = safeImgUrl(image);
+      if (!trimmed && !imgData) return;
       if (!state.me) { openAuthModal(); return; }
       if (isAiUserId(targetUserId)) {
         if (ui.aiTyping) return;
         ui.dmSending = true;
+        ui.dmImage = null;
         const dmInp = document.getElementById('dmInput');
         if (dmInp) dmInp.value = '';
         const sendBtn = document.getElementById('sendDmBtn');
         if (sendBtn) sendBtn.disabled = true;
         try {
-          const myMsg = { id: 'm_' + Date.now(), senderId: state.me.id, text: trimmed, createdAt: Date.now() };
+          const myMsg = { id: 'm_' + Date.now(), senderId: state.me.id, text: trimmed, image: imgData || null, createdAt: Date.now() };
           state.aiDms.push(myMsg);
           state.dms[AI_BOT_ID] = state.aiDms;
           state.dmReadAtByPartner[AI_BOT_ID] = Date.now();
@@ -3185,9 +3206,10 @@ exception when duplicate_object then null; end $$;`;
           const dmBox = document.getElementById('dmMessagesScroll');
           if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
           const replyText = await callGeminiBrain({
-            userText: trimmed,
+            userText: trimmed || 'この写真を見てコメントして！',
             mode: 'dm',
             history: state.aiDms,
+            imageDataUrl: imgData || null,
           });
           ui.aiTyping = false;
           state.dmReadAtByPartner[AI_BOT_ID] = Date.now();
@@ -3211,6 +3233,7 @@ exception when duplicate_object then null; end $$;`;
         return;
       }
       ui.dmSending = true;
+      ui.dmImage = null;
       const dmInp = document.getElementById('dmInput');
       if (dmInp) dmInp.value = '';
       const sendBtn = document.getElementById('sendDmBtn');
@@ -3218,16 +3241,20 @@ exception when duplicate_object then null; end $$;`;
       broadcastChatEvent('dm_typing', { senderId: state.me.id, targetId: targetUserId, active: false });
       try {
         if (state.schemaReady.direct_messages) {
-          const pendingMsg = { id: 'tmp_' + Date.now(), senderId: state.me.id, text: trimmed, createdAt: Date.now(), pending: true };
+          const pendingMsg = { id: 'tmp_' + Date.now(), senderId: state.me.id, text: trimmed, image: imgData || null, createdAt: Date.now(), pending: true };
           if (!state.dms[targetUserId]) state.dms[targetUserId] = [];
           state.dms[targetUserId].push(pendingMsg);
           render();
           const dmBox0 = document.getElementById('dmMessagesScroll');
           if (dmBox0) dmBox0.scrollTop = dmBox0.scrollHeight;
 
-          const { error } = await sb.from('direct_messages').insert({ receiver_id: targetUserId, content: trimmed });
+          let finalImg = imgData || null;
+          if (finalImg) finalImg = await uploadImageToSupabase(finalImg);
+          const payloadContent = encodeDmPayload(trimmed, finalImg);
+          const { error } = await sb.from('direct_messages').insert({ receiver_id: targetUserId, content: payloadContent });
           if (error) {
             state.dms[targetUserId] = (state.dms[targetUserId] || []).filter(m => m.id !== pendingMsg.id);
+            if (imgData) ui.dmImage = imgData;
             render();
             const curInp = document.getElementById('dmInput');
             if (curInp && !curInp.value) curInp.value = trimmed;
@@ -3239,8 +3266,10 @@ exception when duplicate_object then null; end $$;`;
           if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
           return;
         }
+        let localImg = imgData || null;
+        if (localImg) localImg = await uploadImageToSupabase(localImg);
         if (!state.dms[targetUserId]) state.dms[targetUserId] = [];
-        state.dms[targetUserId].push({ id: 'm_' + Date.now(), senderId: state.me?.id || 'guest', text: trimmed, createdAt: Date.now() });
+        state.dms[targetUserId].push({ id: 'm_' + Date.now(), senderId: state.me?.id || 'guest', text: trimmed, image: localImg, createdAt: Date.now() });
         saveExtras();
         render();
         const dmBox = document.getElementById('dmMessagesScroll');
@@ -3252,13 +3281,15 @@ exception when duplicate_object then null; end $$;`;
       }
     }
 
-    async function sendGroupMessage(groupId, text) {
+    async function sendGroupMessage(groupId, text, image = null) {
       const trimmed = (text || '').trim();
-      if (!trimmed || ui.dmSending) return;
+      const imgData = safeImgUrl(image);
+      if ((!trimmed && !imgData) || ui.dmSending) return;
       if (!state.me) { openAuthModal(); return; }
       const gc = state.groupChats.find(g => g.id === groupId);
       if (!gc) return;
       ui.dmSending = true;
+      ui.dmImage = null;
       broadcastChatEvent('group_typing', { groupId, userId: state.me.id, name: getMeObj().name, active: false });
       const inp = document.getElementById('dmInput');
       if (inp) inp.value = '';
@@ -3266,15 +3297,28 @@ exception when duplicate_object then null; end $$;`;
         id: 'gm_' + Date.now(),
         senderId: state.me.id,
         text: trimmed,
+        image: imgData || null,
         createdAt: Date.now(),
         readBy: [],
+        pending: !!imgData,
       };
       gc.messages.push(newMsg);
-      saveExtras();
-      ui.dmSending = false;
       render();
       const dmBox = document.getElementById('dmMessagesScroll');
       if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
+
+      try {
+        if (imgData) {
+          newMsg.image = await uploadImageToSupabase(imgData);
+        }
+        delete newMsg.pending;
+        saveExtras();
+      } finally {
+        ui.dmSending = false;
+        render();
+        const dmBoxAfter = document.getElementById('dmMessagesScroll');
+        if (dmBoxAfter) dmBoxAfter.scrollTop = dmBoxAfter.scrollHeight;
+      }
 
       if (gc.memberIds.includes(AI_BOT_ID) && !ui.aiTyping) {
         if (!newMsg.readBy.includes(AI_BOT_ID)) newMsg.readBy.push(AI_BOT_ID);
@@ -3283,9 +3327,10 @@ exception when duplicate_object then null; end $$;`;
         render();
         try {
           const replyText = await callGeminiBrain({
-            userText: trimmed,
+            userText: trimmed || 'この写真を見てコメントして！',
             mode: 'dm',
             history: gc.messages.slice(-10),
+            imageDataUrl: imgData || null,
           });
           gc.messages.push({
             id: 'gm_ai_' + Date.now(),
@@ -4419,17 +4464,36 @@ exception when duplicate_object then null; end $$;`;
                     statusHtml = `${isRead ? `<span class="text-[#1DA1F2] font-semibold">既読</span> · ` : ''}${formatTimeAgo(m.createdAt)}前`;
                   }
                 }
+                const msgImg = safeImgUrl(m.image);
                 return `
                   <div class="dm-bubble flex flex-col ${mine ? 'items-end' : 'items-start'}">
                     ${isGroup && !mine ? `<div class="flex items-center gap-1.5 mb-1">${renderAvatar(sender, 'w-4 h-4 text-[8px]')}<span class="text-[11px] font-bold text-muted">${escapeHtml(sender.name)}</span></div>` : ''}
-                    <div class="max-w-[82%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed overflow-anywhere whitespace-pre-wrap ${mine ? (m.pending ? 'bg-[#1DA1F2]/75 text-white rounded-br-sm' : 'bg-[#1DA1F2] text-white rounded-br-sm') : 'bg-card border border-app rounded-bl-sm'}">${escapeHtml(m.text)}</div>
+                    <div class="max-w-[82%] ${msgImg && !m.text ? 'p-1.5' : 'px-4 py-2.5'} rounded-2xl text-sm leading-relaxed overflow-anywhere ${mine ? (m.pending ? 'bg-[#1DA1F2]/75 text-white rounded-br-sm' : 'bg-[#1DA1F2] text-white rounded-br-sm') : 'bg-card border border-app rounded-bl-sm'}">
+                      ${msgImg ? `<img src="${escapeHtml(msgImg)}" data-lightbox-img="${escapeHtml(msgImg)}" loading="lazy" decoding="async" alt="送信写真" class="${m.text ? 'mb-2 ' : ''}rounded-xl max-h-64 w-full max-w-[260px] object-cover cursor-zoom-in transition-transform duration-200 hover:scale-[1.01]" />` : ''}
+                      ${m.text ? `<div class="whitespace-pre-wrap">${escapeHtml(m.text)}</div>` : ''}
+                    </div>
                     <span class="text-[11px] text-muted mt-1">${statusHtml}</span>
                   </div>
                 `;
               }).join('') : `<div class="text-center text-sm text-muted py-12">${isGroup ? `「${escapeHtml(activeGroup.name)}」のグループチャットへようこそ！最初のメッセージを送ってみよう 💬` : (activePartner.id === AI_BOT_ID ? 'ゼットくんに話しかけてみよう！雑談・質問・計算・しりとり何でもOK 🤖' : 'まだメッセージがありません。最初のメッセージを送ってみよう！')}</div>`}
               <div id="chatTypingIndicator">${getTypingIndicatorHtml(isGroup, activeGroup, activePartner)}</div>
             </div>
+            ${ui.dmImage ? `
+              <div id="dmImagePreviewWrap" class="px-3 pt-2.5 pb-1 border-t border-app bg-app shrink-0 safe-x flex items-center gap-3">
+                <div class="relative inline-block">
+                  <img src="${escapeHtml(ui.dmImage)}" alt="添付プレビュー" class="h-20 w-20 object-cover rounded-xl border border-app" />
+                  <button id="clearDmImageBtn" type="button" title="写真を削除" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-black/80 hover:bg-black text-white flex items-center justify-center shadow">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+                <span class="text-xs text-muted">写真添付中（最大2.5MB）</span>
+              </div>
+            ` : ''}
             <div class="p-3 border-t border-app flex items-center gap-2 bg-app shrink-0 safe-x">
+              <label for="dmImageInput" title="写真を添付（最大2.5MB）" class="p-2.5 rounded-full hover-app text-[#1DA1F2] cursor-pointer shrink-0 transition flex items-center justify-center">
+                <i data-lucide="image" class="w-5 h-5"></i>
+                <input id="dmImageInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" />
+              </label>
               <input id="dmInput" type="text" placeholder="${isGroup ? `「${escapeHtml(activeGroup.name)}」にメッセージを送る` : `@${escapeHtml(activePartner.handle)} に新しいメッセージを作成`}" class="flex-1 min-w-0 bg-card border border-app focus:border-[#1DA1F2] rounded-full px-4 py-2.5 text-sm outline-none" />
               <button id="sendDmBtn" ${isGroup ? `data-group-target="${activeGroup.id}"` : `data-dm-target="${activePartner.id}"`} ${(ui.dmSending || (ui.aiTyping && showAiBadge)) ? 'disabled' : ''} class="px-4 py-2.5 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] disabled:opacity-50 text-white text-sm font-bold shrink-0 transition">送信</button>
             </div>
@@ -4995,7 +5059,7 @@ exception when duplicate_object then null; end $$;`;
             <div class="w-9 h-9 rounded-full bg-[#1DA1F2]/15 text-[#1DA1F2] flex items-center justify-center shrink-0"><i data-lucide="users" class="w-4 h-4"></i></div>
             <div class="flex-1 min-w-0">
               <div class="font-bold text-sm truncate">${escapeHtml(g.name)} <span class="text-[11px] text-muted font-normal">(${g.memberIds.length}人)</span></div>
-              <p class="text-xs text-muted truncate">${last ? escapeHtml(last.text) : 'グループチャット'}</p>
+              <p class="text-xs text-muted truncate">${last ? (last.text ? escapeHtml(last.text) : (last.image ? '📷 写真を送信しました' : 'グループチャット')) : 'グループチャット'}</p>
             </div>
           </button>
         `;
@@ -5008,7 +5072,7 @@ exception when duplicate_object then null; end $$;`;
             ${renderAvatar(u, 'w-9 h-9 text-xs')}
             <div class="flex-1 min-w-0">
               <div class="font-bold text-sm truncate flex items-center gap-1">${u.id === AI_BOT_ID ? '🤖 ' + escapeHtml(u.name) : '@' + escapeHtml(u.handle)} ${verifiedBadge(u)}</div>
-              <p class="text-xs text-muted truncate">${last ? escapeHtml(last.text) : 'AIに話しかけてみる'}</p>
+              <p class="text-xs text-muted truncate">${last ? (last.text ? escapeHtml(last.text) : (last.image ? '📷 写真を送信しました' : 'メッセージ')) : 'AIに話しかけてみる'}</p>
             </div>
           </button>
         `;
@@ -6394,12 +6458,17 @@ ${NEWS_SOURCES[src].hashtag}`;
       if (openPostEl) { ui.activePostId = openPostEl.dataset.openPost; render(); return; }
 
       const dmUserBtn = t.closest('[data-dm-user]');
-      if (dmUserBtn) { ui.activeGroupId = null; ui.activeDmUserId = dmUserBtn.dataset.dmUser; render(); return; }
+      if (dmUserBtn) { ui.activeGroupId = null; ui.activeDmUserId = dmUserBtn.dataset.dmUser; ui.dmImage = null; render(); return; }
+      if (t.closest('#clearDmImageBtn')) {
+        ui.dmImage = null;
+        render();
+        return;
+      }
       const sendDmBtn = t.closest('#sendDmBtn');
       if (sendDmBtn) {
         const val = document.getElementById('dmInput')?.value || '';
-        if (sendDmBtn.dataset.groupTarget) sendGroupMessage(sendDmBtn.dataset.groupTarget, val);
-        else sendDm(sendDmBtn.dataset.dmTarget, val);
+        if (sendDmBtn.dataset.groupTarget) sendGroupMessage(sendDmBtn.dataset.groupTarget, val, ui.dmImage);
+        else sendDm(sendDmBtn.dataset.dmTarget, val, ui.dmImage);
         return;
       }
 
@@ -6412,6 +6481,33 @@ ${NEWS_SOURCES[src].hashtag}`;
       renderGlobalAccountResults(ui.searchQuery);
       renderMainView();
       if (window.lucide) lucide.createIcons();
+    });
+
+    document.addEventListener('change', e => {
+      if (e.target.id === 'dmImageInput') {
+        const inp = e.target;
+        const file = inp.files?.[0];
+        if (!file) return;
+        const MAX_IMAGE_BYTES = 2.5 * 1024 * 1024;
+        const ALLOWED_IMAGE_MIME = /^image\/(jpeg|jpg|png|webp|gif)$/i;
+        const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
+        if ((file.type && file.type.startsWith('video/')) || (file.type ? !ALLOWED_IMAGE_MIME.test(file.type) : !ALLOWED_IMAGE_EXT.test(file.name || ''))) {
+          showToast('動画は送信できません。写真（JPG/PNG/WebP/GIF）のみ選択できます。');
+          inp.value = '';
+          return;
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+          showToast('写真のサイズは最大2.5MBまでです。');
+          inp.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = ev => {
+          ui.dmImage = ev.target.result;
+          render();
+        };
+        reader.readAsDataURL(file);
+      }
     });
 
     let lastTypingEmitAt = 0;
@@ -6467,8 +6563,8 @@ ${NEWS_SOURCES[src].hashtag}`;
           e.preventDefault();
           const btn = document.getElementById('sendDmBtn');
           if (btn && !btn.disabled && !ui.dmSending) {
-            if (btn.dataset.groupTarget) sendGroupMessage(btn.dataset.groupTarget, e.target.value);
-            else sendDm(btn.dataset.dmTarget, e.target.value);
+            if (btn.dataset.groupTarget) sendGroupMessage(btn.dataset.groupTarget, e.target.value, ui.dmImage);
+            else sendDm(btn.dataset.dmTarget, e.target.value, ui.dmImage);
           }
         }
         return;
