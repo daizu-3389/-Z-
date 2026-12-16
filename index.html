@@ -610,6 +610,7 @@
             <button id="openDraftsModalBtn2" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="file-text" class="w-4 h-4 text-muted"></i><span>下書き・予約ツイート</span></button>
             <button id="openSettingsBtn" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="settings" class="w-4 h-4 text-muted"></i><span>設定とプライバシー</span></button>
             <button id="openShortcutsBtn" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3"><i data-lucide="keyboard" class="w-4 h-4 text-muted"></i><span>キーボードショートカット (?)</span></button>
+            <button data-open-legal="terms" class="w-full px-4 py-2.5 text-left hover-app flex items-center gap-3 border-t border-app"><i data-lucide="file-check-2" class="w-4 h-4 text-muted"></i><span>利用規約・ポリシー</span></button>
           </div>
         </div>
 
@@ -696,8 +697,14 @@
         <div id="whoToFollowList" class="divide-y divide-[var(--border-color)]"></div>
       </div>
 
-      <footer class="shrink-0 text-xs text-muted px-2 pb-6 leading-relaxed">
-        利用規約 · プライバシーポリシー · Cookie · © 2026 Z
+      <footer class="shrink-0 text-xs text-muted px-2 pb-6 leading-relaxed flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <button data-open-legal="terms" class="hover:underline hover:text-main transition">利用規約</button>
+        <span>·</span>
+        <button data-open-legal="privacy" class="hover:underline hover:text-main transition">プライバシーポリシー</button>
+        <span>·</span>
+        <button data-open-legal="cookie" class="hover:underline hover:text-main transition">Cookie</button>
+        <span>·</span>
+        <span>© 2026 Z</span>
       </footer>
     </aside>
   </div>
@@ -5382,6 +5389,9 @@ exception when duplicate_object then null; end $$;`;
               <button id="authSignupBtn" class="flex-1 py-2 rounded-full border border-[#1DA1F2] text-[#1DA1F2] font-bold">新規登録</button>
               <button id="authLoginBtn" class="flex-1 py-2 rounded-full bg-[#1DA1F2] text-white font-bold">ログイン</button>
             </div>
+            <p class="text-[11px] text-muted leading-relaxed pt-1">
+              アカウントを登録・利用することで、Zの<button type="button" data-open-legal="terms" class="text-[#1DA1F2] hover:underline font-medium">利用規約</button>および<button type="button" data-open-legal="privacy" class="text-[#1DA1F2] hover:underline font-medium">プライバシーポリシー</button>（<button type="button" data-open-legal="cookie" class="text-[#1DA1F2] hover:underline font-medium">Cookie等の使用</button>を含む）に同意したものとみなされます。
+            </p>
           </div>
         </div>
       `);
@@ -5559,6 +5569,148 @@ exception when duplicate_object then null; end $$;`;
         </div>
       `);
       applyTheme(state.theme);
+    }
+
+    function openLegalModal(tab = 'terms') {
+      const tabs = [
+        { id: 'terms', label: '利用規約' },
+        { id: 'privacy', label: 'プライバシー' },
+        { id: 'cookie', label: 'Cookie等' },
+      ];
+      const active = tabs.some(x => x.id === tab) ? tab : 'terms';
+
+      const bodies = {
+        terms: `
+          <div class="space-y-4 text-[13px] leading-relaxed">
+            <div class="p-3 rounded-xl bg-[#1DA1F2]/10 border border-[#1DA1F2]/20 text-xs">
+              <div class="font-extrabold text-[#1DA1F2] mb-0.5">Z サービス利用規約（Z版）</div>
+              <div class="text-muted">最終改定日: 2026年12月16日</div>
+            </div>
+            <p>本利用規約（以下「本規約」）は、SNSアプリ「Z」（以下「本サービス」）の利用に関する条件を定めるものです。本サービスをご利用いただくことで、お客様は本規約に同意したものとみなされます。</p>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">1. 利用資格とアカウント</h4>
+              <p class="text-muted">本サービスは、13歳以上（またはお住まいの地域で法令上SNSの利用が認められる年齢）の方を対象としています。未成年の方は、保護者の同意を得たうえでご利用ください。複数アカウントの登録・切り替え機能をご利用の場合も、各アカウントごとに本規約が適用されます。</p>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">2. アカウントのセキュリティ</h4>
+              <p class="text-muted">登録したメールアドレス（Z専用メアドを含む）およびパスワードの管理は、お客様ご自身の責任で行ってください。共有端末でのログインやアカウント切り替え機能の悪用による損害について、当サービスは責任を負いません。なお、セキュリティ保護のためパスワード変更後は一定期間（8日間）再変更が制限されます。</p>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">3. 投稿コンテンツと権利</h4>
+              <p class="text-muted">お客様がZに投稿したテキスト、画像（最大2.5MB）、アンケート、DM等のコンテンツの著作権は、お客様ご自身に帰属します。ただしお客様は、本サービス上で投稿を表示・配信・リツイート・引用・検索表示するために必要な範囲で、本サービスがこれらを無償で処理・表示することを許諾するものとします。</p>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">4. 禁止事項（Zルール）</h4>
+              <ul class="list-disc pl-5 text-muted space-y-1">
+                <li>法令または公序良俗に反する行為、犯罪を助長する投稿</li>
+                <li>他のユーザーへの誹謗中傷、脅迫、嫌がらせ、差別的表現、プライバシー侵害</li>
+                <li>他の個人・団体への悪質ななりすまし</li>
+                <li>スパム行為、無差別な大量メンション・フォロー、自動化ツールによる過度な負荷</li>
+                <li>著作権・商標権・肖像権など第三者の権利を侵害する投稿</li>
+                <li>不正アクセス、マルウェア配布、システムや技術的制限（ファイル形式・容量制限等）を回避する行為</li>
+              </ul>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">5. AI機能（ゼットくん）および外部ニュース</h4>
+              <p class="text-muted">本サービス内のAIコンパニオン「ゼットくん」による返信・会話・提案は自動生成されたものであり、正確性・完全性・最新性を保証するものではありません。また、ニュースやトレンドから遷移する外部サイトの内容について、当サービスは責任を負いません。</p>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">6. 措置・利用停止および免責</h4>
+              <p class="text-muted">本規約に違反した場合、事前の通知なく投稿の削除、アカウントの利用制限・停止を行うことがあります。本サービスは現状有姿で提供され、システムの保守・障害等により予告なく停止・変更・終了する場合があります。</p>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">7. 規約の変更・準拠法</h4>
+              <p class="text-muted">本規約は必要に応じて改定されることがあります。改定後も本サービスを継続利用された場合、変更後の規約に同意したものとみなします。本規約は日本法に準拠します。</p>
+            </section>
+          </div>
+        `,
+        privacy: `
+          <div class="space-y-4 text-[13px] leading-relaxed">
+            <div class="p-3 rounded-xl bg-[#1DA1F2]/10 border border-[#1DA1F2]/20 text-xs">
+              <div class="font-extrabold text-[#1DA1F2] mb-0.5">Z プライバシーポリシー</div>
+              <div class="text-muted">最終改定日: 2026年12月16日</div>
+            </div>
+            <p>Zでは、ユーザーのプライバシーを尊重し、以下のとおり情報を取り扱います。</p>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">1. 取得・保存する情報</h4>
+              <ul class="list-disc pl-5 text-muted space-y-1">
+                <li><strong>アカウント情報：</strong>登録メールアドレス（またはZ専用メアド）、ユーザーID、表示名、自己紹介、アイコン・ヘッダー画像等</li>
+                <li><strong>アクティビティ情報：</strong>ツイート、返信、リツイート、いいね、ブックマーク、フォロー関係、アンケート投票、DM等</li>
+                <li><strong>端末内保存情報：</strong>テーマ設定、文字サイズ、下書き・予約ツイート、通知設定、複数アカウント切り替え用のセッション情報</li>
+              </ul>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">2. 利用目的</h4>
+              <p class="text-muted">取得した情報は、タイムラインやプロフィールの表示、DM・グループチャットの配信、通知機能の提供、不正利用の防止およびサービス改善のためにのみ利用します。</p>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">3. 公開範囲と第三者提供</h4>
+              <p class="text-muted">ツイート・プロフィール・いいね数・フォロー関係は本サービス上で他のユーザーに公開されます。法令に基づく場合を除き、本人の同意なく個人情報を第三者へ販売・提供することはありません。</p>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">4. データの管理と削除</h4>
+              <p class="text-muted">投稿の削除やブックマーク・アカウント情報の削除は、アプリ内の各操作およびログアウト・ブラウザデータ消去によりいつでも行えます。</p>
+            </section>
+          </div>
+        `,
+        cookie: `
+          <div class="space-y-4 text-[13px] leading-relaxed">
+            <div class="p-3 rounded-xl bg-[#1DA1F2]/10 border border-[#1DA1F2]/20 text-xs">
+              <div class="font-extrabold text-[#1DA1F2] mb-0.5">Cookieおよびローカルストレージに関するポリシー</div>
+              <div class="text-muted">最終改定日: 2026年12月16日</div>
+            </div>
+            <p>Zでは、快適な操作性とログイン状態の維持のために、Cookieおよびブラウザのローカルストレージ（localStorage）を使用しています。</p>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">1. 主な用途</h4>
+              <ul class="list-disc pl-5 text-muted space-y-1">
+                <li><strong>認証・アカウント切り替え：</strong>ログイン状態の維持および保存済み複数アカウントの切り替え</li>
+                <li><strong>表示設定の記憶：</strong>テーマ（白・紺・黒・クリスマス）、文字サイズ、リアクションアイコン設定</li>
+                <li><strong>下書き・機能データ：</strong>下書き、予約ツイート、ミュート/通知設定、ニュース・トレンドの一時キャッシュ</li>
+              </ul>
+            </section>
+
+            <section class="space-y-1">
+              <h4 class="font-extrabold text-sm">2. 管理・削除方法</h4>
+              <p class="text-muted">ブラウザの設定からCookieやサイトデータを削除することで保存情報を消去できます。ただし、削除するとログアウトや表示設定のリセットが行われます。</p>
+            </section>
+          </div>
+        `,
+      };
+
+      openModal(`
+        <div class="w-full max-w-lg bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-8 overflow-hidden flex flex-col max-h-[88dvh] pb-[env(safe-area-inset-bottom)] sm:pb-0">
+          <div class="px-4 py-3 border-b border-app flex items-center justify-between shrink-0">
+            <span class="font-extrabold flex items-center gap-2"><i data-lucide="file-check-2" class="w-4 h-4 text-[#1DA1F2]"></i><span>Z 利用規約・ポリシー</span></span>
+            <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="grid grid-cols-3 border-b border-app text-xs font-bold shrink-0">
+            ${tabs.map(tb => `
+              <button data-open-legal="${tb.id}" class="py-2.5 text-center transition relative ${active === tb.id ? 'text-[#1DA1F2] bg-[#1DA1F2]/5' : 'text-muted hover:text-main'}">
+                ${tb.label}
+                ${active === tb.id ? '<span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-0.5 rounded-full bg-[#1DA1F2]"></span>' : ''}
+              </button>
+            `).join('')}
+          </div>
+          <div class="p-4 sm:p-5 overflow-y-auto flex-1">
+            ${bodies[active]}
+          </div>
+          <div class="px-4 py-3 border-t border-app flex justify-end shrink-0 bg-app">
+            <button data-close-modal="1" class="px-5 py-1.5 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white text-xs font-bold transition">閉じる</button>
+          </div>
+        </div>
+      `);
     }
 
     function openShortcutsModal() {
@@ -5972,6 +6124,8 @@ exception when duplicate_object then null; end $$;`;
       if (t.closest('#resetAiMemBtn')) { localStorage.removeItem(AI_MEM_KEY); showToast('ゼットくんの記憶をリセットしました 🧠'); return; }
       if (t.closest('[data-load-more]')) { ui.visibleLimit += 30; renderMainView(); if (window.lucide) lucide.createIcons(); return; }
       if (t.closest('#openShortcutsBtn')) { openShortcutsModal(); return; }
+      const legalBtn = t.closest('[data-open-legal]');
+      if (legalBtn) { document.getElementById('moreMenuPopup')?.classList.add('hidden'); openLegalModal(legalBtn.dataset.openLegal || 'terms'); return; }
       if (t.closest('#openTopicsBtn')) { openTopicsModal(); return; }
       if (t.closest('#addTopicBtn')) {
         const val = (document.getElementById('newTopicInput')?.value || '').trim();
@@ -6330,6 +6484,7 @@ ${NEWS_SOURCES[src].hashtag}`;
               <button data-mob-nav="lists" class="w-full px-4 py-3 text-left hover-app flex items-center gap-3"><i data-lucide="list" class="w-5 h-5 text-muted"></i><span>リスト</span></button>
               <button id="mobDraftsBtn" class="w-full px-4 py-3 text-left hover-app flex items-center gap-3"><i data-lucide="file-text" class="w-5 h-5 text-muted"></i><span>下書き・予約ツイート</span></button>
               <button id="mobSettingsBtn" class="w-full px-4 py-3 text-left hover-app flex items-center gap-3"><i data-lucide="settings" class="w-5 h-5 text-muted"></i><span>設定とプライバシー</span></button>
+              <button data-open-legal="terms" class="w-full px-4 py-3 text-left hover-app flex items-center gap-3"><i data-lucide="file-check-2" class="w-5 h-5 text-muted"></i><span>利用規約・ポリシー</span></button>
               <button id="mobFavToggleBtn" class="w-full px-4 py-3 text-left hover-app flex items-center justify-between">
                 <span class="flex items-center gap-3"><i data-lucide="star" class="w-5 h-5 text-amber-500"></i><span>リアクション表記</span></span>
                 <span class="text-xs text-[#1DA1F2]">${state.useStarFav ? '★ お気に入り' : '❤️ いいね'}</span>
