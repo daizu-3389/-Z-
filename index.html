@@ -307,6 +307,8 @@
     }
     article[data-post-card] {
       transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 140px;
     }
     #openComposeBtn, #mobileComposeBtn {
       transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background-color 0.15s ease;
@@ -315,8 +317,12 @@
       scroll-behavior: smooth;
       color-scheme: light;
       -webkit-text-size-adjust: 100%;
+      text-rendering: optimizeLegibility;
+      -webkit-tap-highlight-color: transparent;
     }
     body {
+      min-height: 100vh;
+      min-height: 100dvh;
       background-color: var(--bg-primary);
       color: var(--text-primary);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
@@ -325,7 +331,6 @@
       -moz-osx-font-smoothing: grayscale;
       overflow-x: hidden;
       overscroll-behavior-y: contain;
-      -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
     .bg-app { background-color: var(--bg-primary); }
@@ -373,15 +378,7 @@
     .fs-lg { font-size: 17px; }
     html.dark, html.theme-dim, html.theme-xmas { color-scheme: dark; }
     html:not(.z-ready) #app, html:not(.z-ready) #mobileNav, html:not(.z-ready) #mobileComposeBtn { visibility: hidden; }
-    html {
-      text-rendering: optimizeLegibility;
-      -webkit-tap-highlight-color: transparent;
-      scroll-behavior: smooth;
-    }
-    body {
-      min-height: 100vh;
-      min-height: 100dvh;
-    }
+
     * { scrollbar-width: thin; scrollbar-color: var(--border-color) transparent; }
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -754,6 +751,88 @@
 
     const LOCAL_KEY = 'z_twitter_extras_v1';
     const NOTIF_SEEN_KEY = 'z_notif_seen_at_v1';
+    const ACCOUNTS_KEY = 'z_saved_accounts_v1';
+    function loadSavedAccounts() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '[]');
+        return Array.isArray(arr) ? arr.filter(a => a && a.id) : [];
+      } catch (e) { return []; }
+    }
+    function saveSavedAccounts(list) {
+      try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify((list || []).slice(0, 8))); } catch (e) {}
+    }
+    function upsertSavedAccountFromSession(session) {
+      if (!session?.user || !session?.access_token || !session?.refresh_token) return;
+      const u = session.user;
+      const prof = state.users?.[u.id] || state.profileOverrides?.[u.id] || {};
+      const handle = prof.handle || u.user_metadata?.username || u.email?.split('@')[0] || 'user';
+      const name = prof.name || u.user_metadata?.username || handle;
+      const entry = {
+        id: u.id,
+        email: u.email || '',
+        handle,
+        name,
+        avatarUrl: prof.avatarUrl || null,
+        color: prof.color || '#1DA1F2',
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+        updatedAt: Date.now(),
+      };
+      const list = loadSavedAccounts().filter(a => a.id !== u.id);
+      list.unshift(entry);
+      saveSavedAccounts(list);
+    }
+    function syncCurrentAccountProfile() {
+      if (!state.me) return;
+      const list = loadSavedAccounts();
+      const idx = list.findIndex(a => a.id === state.me.id);
+      if (idx < 0) return;
+      const meObj = getMeObj();
+      list[idx] = {
+        ...list[idx],
+        name: meObj.name || list[idx].name,
+        handle: meObj.handle || list[idx].handle,
+        avatarUrl: meObj.avatarUrl ?? list[idx].avatarUrl,
+        color: meObj.color || list[idx].color,
+      };
+      saveSavedAccounts(list);
+    }
+    function removeSavedAccount(uid) {
+      saveSavedAccounts(loadSavedAccounts().filter(a => a.id !== uid));
+    }
+    async function switchToAccount(accountId) {
+      const acc = loadSavedAccounts().find(a => a.id === accountId);
+      if (!acc) return;
+      if (state.me?.id === acc.id) { closeModal(); return; }
+      if (!acc.access_token || !acc.refresh_token) {
+        removeSavedAccount(acc.id);
+        ui.authMsg = 'セッション情報がありません。パスワードを入力してログインしてください。';
+        openAuthModal({ forceAddForm: true, prefillEmail: acc.email || '' });
+        return;
+      }
+      showToast(`@${acc.handle || 'user'} に切り替え中...`);
+      const { data, error } = await sb.auth.setSession({
+        access_token: acc.access_token,
+        refresh_token: acc.refresh_token,
+      });
+      if (error || !data?.session) {
+        removeSavedAccount(acc.id);
+        ui.authMsg = 'セッションの有効期限が切れました。パスワードを入力して再ログインしてください。';
+        openAuthModal({ forceAddForm: true, prefillEmail: acc.email || '' });
+        return;
+      }
+      upsertSavedAccountFromSession(data.session);
+      ui.profileUserId = data.user.id;
+      ui.activeDmUserId = null;
+      ui.activeGroupId = null;
+      ui.activePostId = null;
+      ui.dmImage = null;
+      autoSyncedProfileUid = null;
+      initialPostsLoaded = false;
+      knownPostIds.clear();
+      closeModal();
+      showToast(`@${acc.handle || 'user'} に切り替えました 🔄`);
+    }
     const PASSWORD_COOLDOWN_MS = 8 * 24 * 60 * 60 * 1000;
     let autoSyncedProfileUid = null;
     let isSyncingProfileOverride = false;
@@ -805,7 +884,9 @@
           aiDms: state.aiDms,
           geminiApiKey: state.geminiApiKey,
         };
-      payload.images = Object.fromEntries(Object.entries(state.images || {}).filter(([, v]) => !String(v).startsWith('data:')));
+      if (state.aiDms.length > 80) state.aiDms = state.aiDms.slice(-80);
+      const activePostSet = state.posts.length ? new Set(state.posts.map(x => String(x.id))) : null;
+      payload.images = Object.fromEntries(Object.entries(state.images || {}).filter(([k, v]) => !String(v).startsWith('data:') && (!activePostSet || activePostSet.has(String(k)))));
       try { localStorage.setItem(LOCAL_KEY, JSON.stringify(payload)); return; } catch (e) {}
       try { delete payload.images; payload.dms = {}; payload.aiDms = (payload.aiDms || []).map(m => ({ ...m, image: m.image && String(m.image).startsWith('data:') ? null : m.image })); payload.groupChats = (payload.groupChats || []).map(g => ({ ...g, messages: (g.messages || []).map(m => ({ ...m, image: m.image && String(m.image).startsWith('data:') ? null : m.image })) })); payload.aiPosts = (payload.aiPosts || []).slice(0, 10); payload.scheduledPosts = (payload.scheduledPosts || []).map(s => ({ ...s, image: s.image && String(s.image).startsWith('data:') ? null : s.image })); localStorage.setItem(LOCAL_KEY, JSON.stringify(payload)); } catch (e) {}
     }
@@ -2476,8 +2557,16 @@ exception when duplicate_object then null; end $$;`;
         }
       }
 
-      // Parallel fetch for all social tables
-      let profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color,avatar_url,header_url,location,website,updated_at');
+      // Parallel fetch for all social tables including profiles
+      let [profRes, repRes, folRes, voteRes, pinRes, bmRes, dmRes] = await Promise.all([
+        sb.from('profiles').select('id,username,display_name,bio,avatar_color,avatar_url,header_url,location,website,updated_at'),
+        sb.from('reposts').select('post_id,user_id,created_at'),
+        sb.from('follows').select('follower_id,following_id,created_at'),
+        sb.from('poll_votes').select('post_id,user_id,option_id'),
+        sb.from('pinned_posts').select('user_id,post_id'),
+        state.me ? sb.from('bookmarks').select('post_id').eq('user_id', state.me.id) : Promise.resolve({ data: null, error: null }),
+        state.me ? sb.from('direct_messages').select('id,sender_id,receiver_id,content,created_at').or(`sender_id.eq.${state.me.id},receiver_id.eq.${state.me.id}`).order('created_at', { ascending: true }) : Promise.resolve({ data: null, error: null }),
+      ]);
       if (mySeq !== loadPostsSeq) return;
       if (profRes.error && isSchemaMissingError(profRes.error)) {
         profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color,avatar_url,header_url');
@@ -2486,14 +2575,6 @@ exception when duplicate_object then null; end $$;`;
           profRes = await sb.from('profiles').select('id,username,display_name,bio,avatar_color');
         }
       }
-      const [repRes, folRes, voteRes, pinRes, bmRes, dmRes] = await Promise.all([
-        sb.from('reposts').select('post_id,user_id,created_at'),
-        sb.from('follows').select('follower_id,following_id,created_at'),
-        sb.from('poll_votes').select('post_id,user_id,option_id'),
-        sb.from('pinned_posts').select('user_id,post_id'),
-        state.me ? sb.from('bookmarks').select('post_id').eq('user_id', state.me.id) : Promise.resolve({ data: null, error: null }),
-        state.me ? sb.from('direct_messages').select('id,sender_id,receiver_id,content,created_at').or(`sender_id.eq.${state.me.id},receiver_id.eq.${state.me.id}`).order('created_at', { ascending: true }) : Promise.resolve({ data: null, error: null }),
-      ]);
 
       if (profRes.error && isSchemaMissingError(profRes.error)) state.schemaReady.profiles = false;
       else if (profRes.data) {
@@ -2736,6 +2817,7 @@ exception when duplicate_object then null; end $$;`;
         showToast(`🔔 ${wu.name} (@${wu.handle}) さんが新しいツイートを投稿しました`);
       }
 
+      syncCurrentAccountProfile();
       render();
     }
 
@@ -2758,8 +2840,11 @@ exception when duplicate_object then null; end $$;`;
       }, { onConflict: 'id', ignoreDuplicates: true });
     }
 
+    let authBooted = false;
     sb.auth.onAuthStateChange((_event, session) => {
+      authBooted = true;
       state.me = session?.user || null;
+      if (session) upsertSavedAccountFromSession(session);
       if (state.me && !ui.profileUserId) ui.profileUserId = state.me.id;
       if (state.me) ensureMyProfile();
       loadPosts();
@@ -2970,23 +3055,33 @@ exception when duplicate_object then null; end $$;`;
 
     async function toggleLike(postId) {
       if (!state.me) { openAuthModal(); return; }
+      const uid = state.me.id;
       if (isAiPostId(postId)) {
         const arr = state.aiLikes[postId] || [];
-        const idx = arr.indexOf(state.me.id);
+        const idx = arr.indexOf(uid);
         if (idx >= 0) arr.splice(idx, 1);
-        else arr.push(state.me.id);
+        else arr.push(uid);
         state.aiLikes[postId] = arr;
+        const p = state.posts.find(x => x.id === postId);
+        if (p) p.likes = arr.map(id => ({ user_id: id }));
         saveExtras();
-        await loadPosts();
+        render();
         return;
       }
       const p = state.posts.find(x => x.id === postId);
-      const liked = !!p && (p.likes || []).some(l => l.user_id === state.me.id);
+      if (!p) return;
+      const prevLikes = [...(p.likes || [])];
+      const liked = prevLikes.some(l => l.user_id === uid);
+      p.likes = liked ? prevLikes.filter(l => l.user_id !== uid) : [...prevLikes, { user_id: uid }];
+      render();
       const res = liked
-        ? await sb.from('likes').delete().match({ post_id: postId, user_id: state.me.id })
+        ? await sb.from('likes').delete().match({ post_id: postId, user_id: uid })
         : await sb.from('likes').insert({ post_id: postId });
-      if (res?.error) showToast('エラー: ' + res.error.message);
-      await loadPosts();
+      if (res?.error) {
+        p.likes = prevLikes;
+        render();
+        showToast('エラー: ' + res.error.message);
+      }
     }
 
     async function deletePost(postId) {
@@ -3030,22 +3125,25 @@ exception when duplicate_object then null; end $$;`;
     }
 
     async function toggleBookmark(postId) {
+      const idx = state.bookmarks.indexOf(postId);
+      const already = idx >= 0;
+      if (already) state.bookmarks.splice(idx, 1);
+      else state.bookmarks.push(postId);
+      saveExtras();
+      render();
+      showToast(already ? 'ブックマークから削除しました' : 'ブックマークに追加しました');
       if (state.me && state.schemaReady.bookmarks && !isAiPostId(postId)) {
-        const already = state.bookmarks.includes(postId);
         const res = already
           ? await sb.from('bookmarks').delete().match({ post_id: String(postId), user_id: state.me.id })
           : await sb.from('bookmarks').insert({ post_id: String(postId) });
-        if (!res.error) {
-          showToast(already ? 'ブックマークから削除しました' : 'ブックマークに追加しました');
-          await loadPosts();
-          return;
+        if (res?.error) {
+          if (already) state.bookmarks.push(postId);
+          else state.bookmarks = state.bookmarks.filter(id => id !== postId);
+          saveExtras();
+          render();
+          showToast('ブックマーク同期エラー: ' + res.error.message);
         }
       }
-      const idx = state.bookmarks.indexOf(postId);
-      if (idx >= 0) { state.bookmarks.splice(idx, 1); showToast('ブックマークから削除しました'); }
-      else { state.bookmarks.push(postId); showToast('ブックマークに追加しました'); }
-      saveExtras();
-      render();
     }
 
     async function votePoll(postId, optId) {
@@ -3828,8 +3926,23 @@ exception when duplicate_object then null; end $$;`;
       `;
     }
 
+    let cachedReplyCounts = null;
+    function rebuildReplyCounts() {
+      const map = Object.create(null);
+      for (const pid of Object.values(state.replyMap)) {
+        if (pid) map[pid] = (map[pid] || 0) + 1;
+      }
+      cachedReplyCounts = map;
+    }
     function getReplyCount(postId) {
-      return Object.values(state.replyMap).filter(pid => pid === postId).length;
+      if (!cachedReplyCounts) rebuildReplyCounts();
+      return cachedReplyCounts[postId] || 0;
+    }
+    function fastPostHash(id) {
+      const s = String(id);
+      let h = 0;
+      for (let i = 0; i < s.length; i++) h = (h + s.charCodeAt(i)) % 85;
+      return h;
     }
 
     function renderPostCard(post, { isDetail = false, connectDown = false, isSelected = false } = {}) {
@@ -3983,7 +4096,7 @@ exception when duplicate_object then null; end $$;`;
 
                 <span class="flex items-center gap-1 text-muted" title="表示回数">
                   <span class="p-1.5"><i data-lucide="bar-chart-2" class="w-4 h-4"></i></span>
-                  <span>${((String(post.id).split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 85) + 12 + likes.length * 7 + repostUsers.length * 11)}</span>
+                  <span>${(fastPostHash(post.id) + 12 + likes.length * 7 + repostUsers.length * 11)}</span>
                 </span>
 
                 <button data-share-post="${post.id}" class="p-1.5 rounded-full hover:bg-[#1DA1F2]/10 hover:text-[#1DA1F2] transition-all duration-200 hover:-translate-y-0.5" title="共有">
@@ -4109,6 +4222,7 @@ exception when duplicate_object then null; end $$;`;
     }
 
     function renderMainView() {
+      rebuildReplyCounts();
       const container = document.getElementById('mainContent');
       ui.renderedPostIds = [];
 
@@ -4676,7 +4790,8 @@ exception when duplicate_object then null; end $$;`;
       const me = getMeObj();
       document.getElementById('sidebarAvatar').innerHTML = renderAvatar(me, 'w-10 h-10 text-sm');
       document.getElementById('sidebarName').textContent = me.name;
-      document.getElementById('sidebarHandle').textContent = state.me ? '@' + me.handle : '未ログイン';
+      const accCount = loadSavedAccounts().length;
+      document.getElementById('sidebarHandle').textContent = state.me ? '@' + me.handle + (accCount > 1 ? ` · ${accCount}垢` : '') : (accCount ? `${accCount}件の保存済み垢` : '未ログイン');
 
       const rightAuth = document.getElementById('rightAuthCard');
       if (rightAuth) rightAuth.classList.toggle('hidden', !!state.me);
@@ -5129,18 +5244,19 @@ exception when duplicate_object then null; end $$;`;
       return { locked: true, lastChangedAt, unlockAt, remainingText };
     }
 
-    function openAuthModal() {
-      if (state.me) {
+    function openAuthModal({ forceAddForm = false, prefillEmail = '' } = {}) {
+      const savedAccounts = loadSavedAccounts();
+      if (state.me && !forceAddForm) {
         const me = getMeObj();
         const isZMail = (state.me.email || '').endsWith(Z_VIRTUAL_DOMAIN);
         const pwLock = getPasswordChangeLockInfo();
         openModal(`
           <div class="w-full max-w-sm bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-10 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
             <div class="px-4 py-3 border-b border-app flex items-center justify-between">
-              <span class="font-extrabold">アカウント</span>
+              <span class="font-extrabold">アカウント (${savedAccounts.length || 1})</span>
               <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <div class="p-4 flex flex-col gap-3.5 max-h-[80vh] overflow-y-auto">
+            <div class="p-4 flex flex-col gap-3.5 max-h-[82vh] overflow-y-auto">
               <div class="flex items-center gap-3">
                 ${renderAvatar(me, 'w-11 h-11 text-base')}
                 <div class="min-w-0 flex-1">
@@ -5149,6 +5265,38 @@ exception when duplicate_object then null; end $$;`;
                   ${isZMail ? '<span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">🔒 Z専用メアド（本物のメアド不使用）</span>' : ''}
                 </div>
               </div>
+
+              <div class="p-3 rounded-xl border border-app bg-card flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-xs">アカウント切り替え</span>
+                  <span class="text-[10px] text-muted">${savedAccounts.length}件保存中</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  ${savedAccounts.map(acc => {
+                    const isCur = acc.id === state.me.id;
+                    return `
+                      <div class="flex items-center justify-between gap-2 p-2 rounded-xl border ${isCur ? 'border-[#1DA1F2] bg-[#1DA1F2]/10' : 'border-app bg-app'}">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                          ${renderAvatar({ name: acc.name, handle: acc.handle, avatarUrl: acc.avatarUrl, color: acc.color }, 'w-8 h-8 text-xs')}
+                          <div class="min-w-0">
+                            <div class="font-bold text-xs truncate">${escapeHtml(acc.name)}</div>
+                            <div class="text-[11px] text-muted truncate">@${escapeHtml(acc.handle)}</div>
+                          </div>
+                        </div>
+                        ${isCur
+                          ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1DA1F2] text-white shrink-0">使用中</span>'
+                          : `<div class="flex items-center gap-1 shrink-0"><button data-switch-account="${escapeHtml(acc.id)}" class="px-2.5 py-1 rounded-full bg-[#1DA1F2] hover:bg-[#1A91DA] text-white text-[11px] font-bold transition">切替</button><button data-remove-saved-account="${escapeHtml(acc.id)}" class="p-1 rounded-full text-muted hover:text-rose-500" title="リストから削除"><i data-lucide="x" class="w-3.5 h-3.5"></i></button></div>`
+                        }
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+                <button id="openAddAccountBtn" class="w-full py-2 rounded-full border border-[#1DA1F2] text-[#1DA1F2] hover:bg-[#1DA1F2]/10 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                  <span>別のアカウントを追加 / ログイン</span>
+                </button>
+              </div>
+
               <div class="p-3 rounded-xl border border-app bg-card flex flex-col gap-2">
                 <div class="flex items-center justify-between">
                   <span class="font-bold text-xs">パスワード変更</span>
@@ -5174,13 +5322,40 @@ exception when duplicate_object then null; end $$;`;
         return;
       }
 
+      if (prefillEmail) {
+        ui.authInputMode = prefillEmail.endsWith(Z_VIRTUAL_DOMAIN) ? 'zmail' : 'email';
+      }
       const isZ = ui.authInputMode !== 'email';
+      const prefillZId = prefillEmail.endsWith(Z_VIRTUAL_DOMAIN) ? prefillEmail.slice(0, -Z_VIRTUAL_DOMAIN.length) : '';
       openModal(`
         <div class="w-full max-w-sm bg-app border border-app rounded-t-3xl sm:rounded-2xl shadow-2xl sm:mt-12 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
           <div class="px-4 py-3 border-b border-app flex items-center justify-between">
-            <span class="font-extrabold text-[#1DA1F2]">Z にログイン / 新規登録</span>
+            <div class="flex items-center gap-2">
+              ${state.me && forceAddForm ? '<button id="backToAccountMenuBtn" class="p-1 rounded-full hover-app" title="戻る"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>' : ''}
+              <span class="font-extrabold text-[#1DA1F2]">${state.me && forceAddForm ? '別のアカウントを追加' : 'Z にログイン / 新規登録'}</span>
+            </div>
             <button data-close-modal="1" class="p-1.5 rounded-full hover-app"><i data-lucide="x" class="w-5 h-5"></i></button>
           </div>
+          ${!state.me && savedAccounts.length ? `
+            <div class="p-3 border-b border-app bg-card-subtle flex flex-col gap-1.5">
+              <div class="text-[11px] font-bold text-muted">保存済みアカウントで1タップログイン</div>
+              ${savedAccounts.map(acc => `
+                <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-app bg-app">
+                  <div class="flex items-center gap-2 min-w-0 flex-1">
+                    ${renderAvatar({ name: acc.name, handle: acc.handle, avatarUrl: acc.avatarUrl, color: acc.color }, 'w-7 h-7 text-xs')}
+                    <div class="min-w-0">
+                      <div class="font-bold text-xs truncate">${escapeHtml(acc.name)}</div>
+                      <div class="text-[11px] text-muted truncate">@${escapeHtml(acc.handle)}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button data-switch-account="${escapeHtml(acc.id)}" class="px-2.5 py-1 rounded-full bg-[#1DA1F2] text-white text-[11px] font-bold">ログイン</button>
+                    <button data-remove-saved-account="${escapeHtml(acc.id)}" class="p-1 rounded-full text-muted hover:text-rose-500"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
           <div class="grid grid-cols-2 border-b border-app text-xs font-bold">
             <button data-auth-tab="zmail" class="py-2.5 text-center transition ${isZ ? 'text-[#1DA1F2] border-b-2 border-[#1DA1F2] bg-[#1DA1F2]/5' : 'text-muted hover:text-main'}">🔒 Z専用メアドを作る</button>
             <button data-auth-tab="email" class="py-2.5 text-center transition ${!isZ ? 'text-[#1DA1F2] border-b-2 border-[#1DA1F2] bg-[#1DA1F2]/5' : 'text-muted hover:text-main'}">通常のメアド</button>
@@ -5192,13 +5367,13 @@ exception when duplicate_object then null; end $$;`;
               </div>
               <div class="flex items-center gap-1.5">
                 <div class="flex-1 flex items-center bg-card border border-app rounded-xl px-3 py-2 focus-within:border-[#1DA1F2]">
-                  <input id="authZId" type="text" placeholder="好きなID（例: taro_123）" autocomplete="username" class="w-full bg-transparent outline-none text-sm min-w-0" />
+                  <input id="authZId" type="text" value="${escapeHtml(prefillZId)}" placeholder="好きなID（例: taro_123）" autocomplete="username" class="w-full bg-transparent outline-none text-sm min-w-0" />
                   <span class="text-xs text-muted font-bold shrink-0 ml-1">${Z_VIRTUAL_DOMAIN}</span>
                 </div>
                 <button type="button" id="genZMailBtn" title="ランダムにIDを作る" class="px-2.5 py-2 rounded-xl border border-app bg-card hover:border-[#1DA1F2] text-xs font-bold shrink-0">🎲</button>
               </div>
             ` : `
-              <input id="authEmail" type="email" placeholder="メールアドレス" autocomplete="email" class="w-full bg-card border border-app rounded-xl px-3 py-2 outline-none focus:border-[#1DA1F2]" />
+              <input id="authEmail" type="email" value="${escapeHtml(prefillEmail)}" placeholder="メールアドレス" autocomplete="email" class="w-full bg-card border border-app rounded-xl px-3 py-2 outline-none focus:border-[#1DA1F2]" />
             `}
             <input id="authPassword" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password" class="w-full bg-card border border-app rounded-xl px-3 py-2 outline-none focus:border-[#1DA1F2]" />
             <input id="authUsername" maxlength="20" placeholder="${isZ ? '表示名（新規登録用・空ならIDと同じ）' : '表示名（新規登録のときだけ）'}" class="w-full bg-card border border-app rounded-xl px-3 py-2 outline-none focus:border-[#1DA1F2]" />
@@ -5957,7 +6132,7 @@ ${NEWS_SOURCES[src].hashtag}`;
       if (authTabBtn) {
         ui.authInputMode = authTabBtn.dataset.authTab;
         ui.authMsg = '';
-        openAuthModal();
+        openAuthModal({ forceAddForm: !!state.me });
         return;
       }
       if (t.closest('#genZMailBtn')) {
@@ -6059,7 +6234,26 @@ ${NEWS_SOURCES[src].hashtag}`;
         showToast('パスワードを変更しました！8日間は再変更できません 🔒');
         return;
       }
-      if (t.closest('#authLogoutBtn')) { await sb.auth.signOut(); closeModal(); showToast('ログアウトしました'); return; }
+      if (t.closest('#openAddAccountBtn')) { ui.authMsg = ''; openAuthModal({ forceAddForm: true }); return; }
+      if (t.closest('#backToAccountMenuBtn')) { ui.authMsg = ''; openAuthModal(); return; }
+      const switchAccBtn = t.closest('[data-switch-account]');
+      if (switchAccBtn) { await switchToAccount(switchAccBtn.dataset.switchAccount); return; }
+      const remAccBtn = t.closest('[data-remove-saved-account]');
+      if (remAccBtn) {
+        removeSavedAccount(remAccBtn.dataset.removeSavedAccount);
+        openAuthModal({ forceAddForm: !!document.getElementById('authPassword') && !!state.me });
+        renderNavigationAndSidebars();
+        if (window.lucide) lucide.createIcons();
+        showToast('保存済みアカウントから削除しました');
+        return;
+      }
+      if (t.closest('#authLogoutBtn')) {
+        if (state.me) removeSavedAccount(state.me.id);
+        await sb.auth.signOut();
+        closeModal();
+        showToast('ログアウトしました');
+        return;
+      }
 
       if (t.closest('#toggleFavModeBtn')) { state.useStarFav = !state.useStarFav; saveExtras(); render(); return; }
       if (t.closest('#openUserSearchBtn') || t.closest('#mobUserSearchBtn')) { openUserSearchModal(); return; }
@@ -6627,7 +6821,7 @@ ${NEWS_SOURCES[src].hashtag}`;
     }
     render();
     requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('z-ready')));
-    loadPosts();
+    setTimeout(() => { if (!authBooted) loadPosts(); }, 350);
     fetchYahooTrends();
     setInterval(() => { if (document.visibilityState === 'visible') postAiAmbientTweet(); }, 120000);
     setInterval(processScheduledPosts, 15000);
