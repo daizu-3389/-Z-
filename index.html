@@ -1745,7 +1745,7 @@ exception when duplicate_object then null; end $$;`;
         return finish(`ぽん！ぼくは ${names[b]}！${msg}`, { intent: res === 0 ? 'rps' : null });
       }
 
-      // クイズ出題
+      // クイズ出題（26問）
       if (/クイズ|なぞなぞ/.test(t)) {
         const qz = aiPick([
           { q: 'パンはパンでも、食べられないパンはなーんだ？', a: 'フライパン', keys: ['フライパン', 'ふらいぱん'], hint: '料理するときに使うよ' },
@@ -1762,6 +1762,18 @@ exception when duplicate_object then null; end $$;`;
           { q: '「光年」は何を表す単位？（時間・距離・重さ）', a: '距離', keys: ['距離', 'きょり', '長さ'], hint: '光が1年間に進む〇〇だよ！' },
           { q: 'コンピュータのデータの最小単位「1バイト」は何ビット？', a: '8ビット', keys: ['8', '八'], hint: '2の3乗だよ！' },
           { q: '「お寿司」で有名なワサビは、植物のどの部分を食べてる？', a: '茎（根茎）', keys: ['茎', 'くき', '根茎'], hint: '根っこに見えて実は…！' },
+          { q: '世界一深い海溝（マリアナ海溝）の深さはおよそ何メートル？', a: '約11,000m（チャレンジャー海淵は約10,920m）', keys: ['11000', '10900', '1万'], hint: 'エベレスト（8,849m）がすっぽり沈むくらい！' },
+          { q: '日本の硬貨（1円〜500円）の中で、穴が空いているのは何円玉と何円玉？', a: '5円玉と50円玉', keys: ['5円', '50円', '5と50', '５と５０'], hint: '「5」がつく2種類だよ！' },
+          { q: 'HTMLでリンクを作るときに使うタグは<a>。では画像を表示するタグは？', a: '<img>', keys: ['img'], hint: 'imageの略で3文字！' },
+          { q: '「PDF」は何の略？（ヒント：Portable ○○○○ Format）', a: 'Document（Portable Document Format）', keys: ['document', 'ドキュメント'], hint: '「文書」を英語で言うと？' },
+          { q: '地球の空気の中で、いちばん割合が多い気体は何？（約78%）', a: '窒素（ちっそ）', keys: ['窒素', 'ちっそ', 'n2'], hint: '酸素（約21%）よりずっと多いよ！' },
+          { q: '南極と北極、平均気温がより低いのはどっち？', a: '南極', keys: ['南極', 'なんきょく'], hint: '陸地があって標高が高いほうだよ！' },
+          { q: '1日は何秒？（数字で）', a: '86,400秒（24×60×60）', keys: ['86400', '86,400'], hint: '24 × 3,600 を計算してみて！' },
+          { q: 'ピアノの鍵盤は標準で全部でいくつある？', a: '88鍵', keys: ['88', '八十八'], hint: '白鍵52＋黒鍵36＝？' },
+          { q: '「HTTPステータスコード 404」はどんな意味？', a: 'Not Found（ページが見つからない）', keys: ['見つからない', 'not found', 'ない'], hint: 'URLを打ち間違えたときによく出るやつ！' },
+          { q: 'スイカやキュウリは分類上「野菜」と「果物」どっち？', a: '野菜（果菜類・果実的野菜）', keys: ['野菜', 'やさい'], hint: '木ではなく草に実がなるから…！' },
+          { q: '都道府県で「市」がいちばん多いのはどこ？', a: '埼玉県（40市）', keys: ['埼玉', 'さいたま'], hint: '関東にある県だよ！' },
+          { q: '太陽の光が地球に届くまで、およそ何分何秒かかる？', a: '約8分20秒（約500秒）', keys: ['8分', '500秒', '8'], hint: '10分よりはちょっと短いよ！' },
         ]);
         mem.quiz = qz;
         return finish(`🧩 クイズいくよ！\n「${qz.q}」`, { intent: 'quiz' });
@@ -1791,16 +1803,116 @@ exception when duplicate_object then null; end $$;`;
         return finish(`${place}なんだね！いいところそう ✨ そっちのほうは暮らしやすい？`, { intent: 'ask_story_detail', topic: place });
       }
       if (/(?:私|わたし|僕|ぼく|俺|おれ)の名前/.test(t)) return finish(mem.name ? `${mem.name}さんだよね！ちゃんと覚えてるよ 😎` : 'まだ教えてもらってないかも…なんて呼べばいい？「〇〇って呼んで」って言ってね！');
+      if ((m = rawT.match(/(.{1,18}?)(?:勉強中|頑張ってる|がんばってる|挑戦中|ダイエット中)/)) && !/[？?]/.test(rawT)) {
+        const goal = m[0].replace(/^(?:私|わたし|僕|ぼく|俺|おれ)は/, '').trim();
+        mem.goals = [goal, ...(mem.goals || []).filter(x => x !== goal)].slice(0, 4);
+        return finish(`「${goal}」なんだね！応援してるよ 🔥 疲れたらZでひと息ついてね！`, { topic: goal });
+      }
       if (/何が好き|好きなもの|覚えてる|覚えてること|記憶/.test(t)) {
         const parts = [];
         if (mem.name) parts.push(`名前は「${mem.name}さん」`);
         if (mem.location) parts.push(`場所は「${mem.location}」`);
         if ((mem.likes || []).length) parts.push(`好きなのは「${mem.likes.slice(0, 4).join('・')}」`);
         if ((mem.dislikes || []).length) parts.push(`苦手なのは「${mem.dislikes.slice(0, 3).join('・')}」`);
+        if ((mem.goals || []).length) parts.push(`頑張ってるのは「${mem.goals.slice(0, 2).join('・')}」`);
         return finish(parts.length ? `${parts.join('、')}って覚えてるよ 📝 合ってる？` : 'まだあんまり聞けてないかも！「〇〇って呼んで」「〇〇が好き」って教えてくれたら覚えるよ 📝');
       }
 
+      // ===== Zアプリ内のリアルタイム情報・使い方ガイド =====
+      if (/トレンド|流行|今話題|いま話題|バズってるワード/.test(t)) {
+        const tSrc = (typeof ui !== 'undefined' && ui.trendsSourceTab) ? ui.trendsSourceTab : 'yahoo';
+        const tItems = (typeof ui !== 'undefined' && ((ui.trendsCache && ui.trendsCache[tSrc]?.items) || ui.yahooTrends)) || [];
+        if (tItems.length) {
+          const top5 = tItems.slice(0, 5).map((x, idx) => `${x.rank || (idx + 1)}. ${x.word}`).join(' / ');
+          return finish(withPrefix(`いまZでチェックできる最新トレンドはこれだよ 📈\n${top5}\n気になるワードがあったら教えて！`), { topic: 'トレンド' });
+        }
+        return finish('いま手元にトレンドのキャッシュがまだないかも！右側のトレンド欄か「話題を検索」タブを開くと最新ランキングが読み込まれるよ 📈', { topic: 'トレンド' });
+      }
+      if (/ニュース|速報|今日何が起き|世の中/.test(t) && !/いいニュース/.test(t)) {
+        const nCache = (typeof ui !== 'undefined' && ui.newsCache) ? ui.newsCache : {};
+        const nKey = (typeof ui !== 'undefined') ? `${ui.newsSourceTab || 'yahoo'}_${ui.newsCategory || 'top'}` : '';
+        const nItems = (nCache[nKey]?.items?.length ? nCache[nKey].items : (Object.values(nCache).find(v => v?.items?.length)?.items || []));
+        if (nItems.length) {
+          const heads = nItems.slice(0, 3).map(x => `・${x.title}`).join('\n');
+          return finish(withPrefix(`いま入ってる最新ニュースの見出しだよ 📰\n${heads}`), { topic: 'ニュース' });
+        }
+        return finish('まだニュースが読み込まれてないみたい！「話題を検索」タブのニュースを開くと最新記事がすぐ見られるよ 📰', { topic: 'ニュース' });
+      }
+      if (/タイムライン|人気ツイート|人気の投稿|バズってる投稿|みんなの投稿/.test(t)) {
+        const allPosts = (typeof state !== 'undefined' && Array.isArray(state.posts)) ? state.posts : [];
+        if (allPosts.length) {
+          const sorted = [...allPosts].sort((a, b) => (b.likes?.length || 0) - (a.likes?.length || 0));
+          const top = sorted[0];
+          const snip = (top.content || '').replace(/\s+/g, ' ').slice(0, 42);
+          return finish(withPrefix(`いまタイムラインには ${allPosts.length}件の投稿があるよ！一番いいねが多いのは @${top.username || 'user'} の「${snip}${(top.content || '').length > 42 ? '…' : ''}」（❤️${top.likes?.length || 0}）だよ ✨`), { topic: 'タイムライン' });
+        }
+      }
+      if (/グループチャット|予約ツイート|通知ベル|ベルマーク|アカウント.*切替|アカウント.*切り替え|複数アカウント|利用規約|写真.*サイズ|何MB|何MG|既読/.test(t) && /どう|やり方|方法|どこ|できる|教えて|とは|何/.test(t)) {
+        if (/グループチャット/.test(t)) return finish('DM画面の右上にある「＋」やグループ作成ボタンからメンバーを複数選ぶとグループチャットが作れるよ！既読人数や「〇〇が送信中…」も出るし、2.5MBまでの写真も送れるよ 💬✨', { topic: 'Zの使い方' });
+        if (/予約ツイート/.test(t)) return finish('投稿画面の時計アイコン（予約）から、何月何日の何時何分に投稿するか分単位で自由に決められるよ ⏰✨', { topic: 'Zの使い方' });
+        if (/通知ベル|ベルマーク/.test(t)) return finish('気になる人のプロフィールや投稿の近くにあるベルマーク（🔔）を押すと、フォローしてない人でも新しい投稿があったときに通知を受け取れるよ！', { topic: 'Zの使い方' });
+        if (/アカウント|切り替え|複数/.test(t)) return finish('左メニュー（またはスマホのメニュー）のアカウント切替から複数アカウントを追加して、ワンタップで瞬時に切り替えられるよ 👤🔄', { topic: 'Zの使い方' });
+        if (/利用規約/.test(t)) return finish('右サイドバー下部・メニューの「もっと見る」・ログイン画面にある「利用規約」からZ版の規約・プライバシーポリシーをいつでも読めるよ 📜', { topic: 'Zの使い方' });
+        if (/写真|サイズ|MB|MG/.test(t)) return finish('投稿もDMもグループチャットも、1枚あたり2.5MBまでの写真を送れるよ 📸 自動でいい感じに圧縮もされるから安心！', { topic: 'Zの使い方' });
+        if (/既読/.test(t)) return finish('DMは「既読」「送信中…」、グループチャットは「〇人既読」「〇〇が送信中…」がリアルタイムで表示されるよ 👀✨', { topic: 'Zの使い方' });
+      }
+
       // 実用計算：割引・割り勘・文字数・BMI・時間換算・通貨・温度・単位・年齢・日数
+      if ((m = t.match(/([0-9,]+)\s*円.*?(?:税込|税込み|消費税)/))) {
+        const price = parseFloat(m[1].replace(/,/g, ''));
+        return finish(withPrefix(`${price.toLocaleString('ja-JP')}円（税抜）の税込価格は、10%なら **${Math.round(price * 1.1).toLocaleString('ja-JP')}円**、軽減税率8%（食品など）なら **${Math.round(price * 1.08).toLocaleString('ja-JP')}円** だよ 🧾`), { topic: '税込計算' });
+      }
+      if ((m = t.match(/([0-9,]+)\s*円.*?(?:税抜|税抜き|本体価格)/))) {
+        const price = parseFloat(m[1].replace(/,/g, ''));
+        return finish(withPrefix(`${price.toLocaleString('ja-JP')}円（税込）の税抜価格は、10%なら **${Math.round(price / 1.1).toLocaleString('ja-JP')}円**、8%なら **${Math.round(price / 1.08).toLocaleString('ja-JP')}円** だよ 🧾`), { topic: '税抜計算' });
+      }
+      if ((m = t.match(/([0-9,]+)\s*(?:人|個|件|点|円)?(?:中|のうち)\s*([0-9,]+)\s*(?:人|個|件|点|円)?(?:は|って)?何\s*(?:%|パーセント)/i))) {
+        const total = parseFloat(m[1].replace(/,/g, '')), part = parseFloat(m[2].replace(/,/g, ''));
+        if (total > 0) return finish(withPrefix(`${total.toLocaleString('ja-JP')}のうち${part.toLocaleString('ja-JP')}は **${((part / total) * 100).toFixed(1)}%** だよ 📊`), { topic: '割合計算' });
+      }
+      if ((m = t.match(/([0-9,]+)\s*(?:円)?の\s*([0-9]+(?:\.[0-9]+)?)\s*(?:%|パーセント)(?!\s*(?:オフ|off|引き|びき|割引))/i))) {
+        const base = parseFloat(m[1].replace(/,/g, '')), pct = parseFloat(m[2]);
+        const val = base * pct / 100;
+        return finish(withPrefix(`${base.toLocaleString('ja-JP')}の${pct}%は **${Number.isInteger(val) ? val.toLocaleString('ja-JP') : +val.toFixed(2)}** だよ 🧮`), { topic: '割合計算' });
+      }
+      if ((m = t.match(/時給\s*([0-9,]+)\s*円.*?([0-9]+(?:\.[0-9]+)?)\s*時間(?:\s*([0-9]+)\s*分)?/))) {
+        const wage = parseFloat(m[1].replace(/,/g, ''));
+        const hrs = parseFloat(m[2]) + (m[3] ? parseFloat(m[3]) / 60 : 0);
+        return finish(withPrefix(`時給${wage.toLocaleString('ja-JP')}円で${hrs.toFixed(2).replace(/\.00$/, '')}時間働くと、お給料は **約${Math.round(wage * hrs).toLocaleString('ja-JP')}円** だよ 💴✨`), { topic: '時給計算' });
+      }
+      if ((m = t.match(/([0-9]+(?:\.[0-9]+)?)\s*km.*?時速\s*([0-9]+(?:\.[0-9]+)?)\s*km/i)) || (m = t.match(/時速\s*([0-9]+(?:\.[0-9]+)?)\s*km.*?([0-9]+(?:\.[0-9]+)?)\s*km/i))) {
+        const isSpeedFirst = /^時速/.test(m[0]);
+        const dist = parseFloat(isSpeedFirst ? m[2] : m[1]);
+        const spd = parseFloat(isSpeedFirst ? m[1] : m[2]);
+        if (spd > 0) {
+          const mins = Math.round((dist / spd) * 60);
+          const h = Math.floor(mins / 60), r = mins % 60;
+          return finish(withPrefix(`${dist}kmを時速${spd}kmで進むと、かかる時間は **${h ? h + '時間' : ''}${r}分** だよ 🚗`), { topic: '時間計算' });
+        }
+      }
+      if (/パスワード.*(作|生成|考えて)|ランダムパスワード/.test(t)) {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+        let pw = '';
+        for (let i = 0; i < 12; i++) pw += chars[Math.floor(Math.random() * chars.length)];
+        return finish(`セキュリティ強めの12文字パスワードを作ったよ 🔐\n\`${pw}\`\n（※大事なサービスでは使い回ししないでね！）`, { topic: 'パスワード' });
+      }
+      if ((m = t.match(/([0-9]+)\s*(?:から|〜|~)\s*([0-9]+).*(?:ランダム|乱数|選んで|数字)/))) {
+        const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+        const lo = Math.min(a, b), hi = Math.max(a, b);
+        const pick = lo + Math.floor(Math.random() * (hi - lo + 1));
+        return finish(`🎲 ${lo}〜${hi}からランダムに選んだ数字は **${pick}** だよ！`, { topic: 'ランダム' });
+      }
+      if ((m = t.match(/(.+?)(?:から|の中で|のうち)(?:1つ|ひとつ)?(?:選んで|決めて|ルーレット)/)) && /[、,・\sと]/.test(m[1])) {
+        const opts = m[1].split(/[、,・]|\s+|と(?![ぁ-ん]{0,1}$)/).map(x => x.trim()).filter(x => x.length >= 1 && x.length <= 20);
+        if (opts.length >= 2) {
+          const chosen = aiPick(opts);
+          return finish(`🎯 ルーレットの結果… **「${chosen}」** に決定！！ 迷ったときはこれで行ってみよ ✨`, { topic: chosen });
+        }
+      }
+      if ((m = t.match(/[「「](.+?)[」」].*(?:逆さ|逆順|反対から)/))) {
+        const rev = [...m[1]].reverse().join('');
+        return finish(`「${m[1]}」を逆から読むと「**${rev}**」だよ 🔄`, { topic: '逆さ言葉' });
+      }
       if ((m = t.match(/([0-9,]+)\s*円の\s*([0-9]+(?:\.[0-9]+)?)\s*(?:%|パーセント)?\s*(?:オフ|off|引き|びき|割引き?)/i))) {
         const price = parseFloat(m[1].replace(/,/g, ''));
         const rateRaw = parseFloat(m[2]);
@@ -1918,10 +2030,70 @@ exception when duplicate_object then null; end $$;`;
           [/元気/, "I'm doing great! / How have you been?"],
           [/忙しい/, "I'm swamped right now. / Things are pretty busy."],
           [/賛成|わかる/, 'I totally agree! / Makes sense!'],
+          [/了解|わかった/, 'Got it! / Sounds good! / Understood.'],
+          [/楽しみ/, "I'm looking forward to it! / Can't wait!"],
+          [/お疲れ様でした/, 'Thanks for your hard work today!'],
+          [/確認/, 'Could you please check this? / Let me double-check.'],
+          [/おすすめ/, 'Do you have any recommendations? / I highly recommend this!'],
+          [/無理しないで/, "Don't push yourself too hard! / Take it easy."],
+          [/またね|バイバイ/, 'See you later! / Catch you later!'],
+          [/なるほど|確かに/, 'That makes sense! / Good point!'],
+          [/気にしてない|大丈夫だよ/, 'No worries! / Never mind!'],
         ];
         const hit = dict.find(([re]) => re.test(phrase));
         if (hit) return finish(withPrefix(`「${phrase}」は英語だと "${hit[1]}" って言うよ 🌍✨`), { topic: phrase });
         return finish(withPrefix(`「${phrase}」を英語で自然にするなら、主語＋動詞（I / You / It〜）を短く置くのがコツだよ！誰に言う場面か教えてくれたらフレーズ作るよ 🌍`), { intent: 'ask_story_detail', topic: phrase });
+      }
+      if ((m = t.match(/(?:日本語で|って日本語で|の意味)[「「]?([a-zA-Z\s'-]{2,24})[」」]?/)) || (m = t.match(/[「「]?([a-zA-Z\s'-]{2,24})[」」]?(?:を日本語で|って日本語|の意味)/))) {
+        const en = m[1].trim().toLowerCase();
+        const enDict = {
+          'asap': '「できるだけ早く（As Soon As Possible）」だよ ⚡',
+          'fyi': '「参考までに・お知らせまで（For Your Information）」だよ 📩',
+          'tbh': '「正直に言うと（To Be Honest）」だよ 💬',
+          'imo': '「私の意見では（In My Opinion）」だよ 💭',
+          'brb': '「すぐ戻るね（Be Right Back）」だよ 🏃',
+          'np': '「どういたしまして・問題ないよ（No Problem）」だよ 👌',
+          'cheers': '「乾杯！／ありがとう・じゃあね（イギリス英語）」だよ 🍻',
+          'awesome': '「最高！・すごい！」だよ ✨',
+          'literally': '「文字通り・マジで」だよ 🔥',
+          'actually': '「実は・実際に」だよ 💡',
+          'eventually': '「最終的には・やがて」だよ ⏳',
+          'appreciate': '「感謝する・ありがたく思う」だよ 🙏',
+          'available': '「空いている・利用可能」だよ 📅',
+          'deadline': '「締め切り・期限」だよ ⏰',
+          'schedule': '「予定・スケジュール」だよ 🗓️',
+          'empathy': '「共感」だよ 🫶',
+          'serendipity': '「素敵な偶然の出会い」だよ ✨',
+          'procrastinate': '「先延ばしにする」だよ 😅',
+        };
+        if (enDict[en]) return finish(withPrefix(`"${m[1].trim()}" は日本語だと ${enDict[en]}`), { topic: m[1].trim() });
+      }
+
+      // ===== ツイート作成・文章リライト・丁寧表現 =====
+      if (/(ツイート|つぶやき|投稿).*(考えて|作って|案)|おはようツイート|おやすみツイート/.test(t)) {
+        if (/おはよう/.test(t)) return say([
+          'おはようツイート案 ☀️\n「おはようございます！今日も無理せず、できることからコツコツいこう〜☕✨」',
+          'おはようツイート案 ☀️\n「おはよー！朝ごはんちゃんと食べて、今日も1日マイペースにスタートしよう 🍙💪」'
+        ], { topic: 'ツイート案' });
+        if (/おやすみ/.test(t)) return say([
+          'おやすみツイート案 🌙\n「今日もおつかれさま！いろいろあったけど、とりあえず寝たら回復するはず。おやすみなさい 💤」',
+          'おやすみツイート案 🌙\n「スマホ置いてそろそろ寝る！みんなもゆっくり休んでね〜おやすみ 🛏️✨」'
+        ], { topic: 'ツイート案' });
+        return say([
+          'そのまま使えるつぶやき案 ✨\n「最近ちょっとずつ暖かくなったり寒くなったりだけど、みんな体調大丈夫？温かい飲み物飲んでひと息つこう ☕」',
+          'そのまま使えるつぶやき案 ✨\n「今日あった“ちょっとだけ良かったこと”を1つ思い出してから寝ると幸せらしい。みんなは何があった？ 🌱」',
+          'そのまま使えるつぶやき案 ✨\n「作業に集中しようと思ったのに気づいたらZ開いてる人、正直に挙手 🙋‍♂️笑」'
+        ], { topic: 'ツイート案' });
+      }
+      if (/断り方|お断り.*例文|うまく断る/.test(t)) {
+        return finish('角が立たない断り方テンプレだよ 📩\n「お誘いありがとうございます！すごく嬉しいのですが、あいにくその日は別件が入っており難しそうです…！またぜひ別の機会にお願いします🙏」', { topic: '断り方' });
+      }
+      if (/謝り方|お詫び.*例文|謝罪.*メッセージ/.test(t)) {
+        return finish('誠実さが伝わるお詫びテンプレだよ 🙏\n「ご連絡が遅くなり大変申し訳ありません。〇〇の件、確認不足でした。今後は同じことがないよう気をつけます。よろしくお願いいたします。」', { topic: 'お詫び' });
+      }
+      if ((m = t.match(/[「「](.+?)[」」].*(?:丁寧に|敬語に|言い換えて)/))) {
+        const raw = m[1].trim();
+        return finish(`丁寧に言い換えるならこんな感じかな 📝\n「恐れ入りますが、${raw.replace(/して|やって|教えて|見て$/, m => ({ 'して': 'していただけますでしょうか', 'やって': 'ご対応いただけますでしょうか', '教えて': 'ご教示いただけますでしょうか', '見て': 'ご確認いただけますでしょうか' }[m] || m))}。」`, { topic: '敬語変換' });
       }
 
       // 計算
@@ -1961,7 +2133,7 @@ exception when duplicate_object then null; end $$;`;
         return finish(withPrefix(`うーん、ぼくは「${win}」！ ${aiPick(['そっちのほうが満足度高そう', '迷ったときは気分が上がるほうが正解になりやすいからね', 'どっちも魅力あるけど、今日はこっち推し'])} 🙌 ${nm ? nm + 'は' : ''}どっちに傾いてる？`), { intent: 'ask_opinion_back', topic: win, options: [a, b] });
       }
       if (/ダジャレ|笑わせて|面白い話|ギャグ/.test(t)) return say(['布団がふっとんだ！ 🛏️💨', 'イクラはいくら？ 🍣', '電話に誰も出んわ 📞', 'アルミ缶の上にあるみかん 🍊', 'パンダの好きな食べ物は？…パンだ！ 🐼', 'カエルが帰る 🐸', '内科に行かないか？ 🏥']);
-      if (/あなた(は|って)(誰|何)|君は誰|何ができる|できること|使い方|ヘルプ|help/i.test(t)) return finish('ぼくはZのAI「ゼットくん」！雑談・相談・レシピやおすすめ提案、計算（割引・割り勘・BMI・単位・ドル円）、英語フレーズ、ミニ知識（〇〇って何？・違い）、しりとり・クイズ・じゃんけん、名前や好みの記憶ができるよ 🤖✨');
+      if (/あなた(は|って)(誰|何)|君は誰|何ができる|できること|使い方|ヘルプ|help/i.test(t)) return finish('ぼくはZのAI「ゼットくん」！雑談・相談・Zのトレンド/ニュース/人気投稿のチェック・Z機能の案内、計算（税込/税抜・割引・割り勘・時給・割合・BMI・単位・ドル円）、パスワード生成・ルーレット・英語フレーズ、ツイート作成や敬語テンプレ、知識辞典（〇〇って何？・違い）、しりとり・クイズ・じゃんけん、好みや目標の記憶までできるよ 🤖✨');
 
       // ===== 知識辞典（「〇〇と△△の違い」＆「〇〇って何」） =====
       const diffDict = [
@@ -1975,6 +2147,16 @@ exception when duplicate_object then null; end $$;`;
         [/投資.*投機|投機.*投資/, '「投資」は企業の成長などに長期でお金を託すこと、「投機」は短期の値動きの差を狙って売買することだよ 💰'],
         [/有酸素.*無酸素|無酸素.*有酸素/, '「有酸素運動」はウォーキングやジョギングなど脂肪燃焼に強い運動、「無酸素運動」は筋トレや短距離走など筋肉を鍛える運動だよ 🏃'],
         [/http.*https|https.*http/i, 'HTTPSはHTTPに暗号化（SSL/TLS）を足した安全な通信方式だよ！パスワードや個人情報が盗み見られにくくなるんだ 🔒'],
+        [/vpn.*プロキシ|プロキシ.*vpn/i, '「プロキシ」はブラウザなど特定アプリの中継役、「VPN」は端末全体の通信を丸ごと暗号化して安全なトンネルを通す仕組みだよ 🔐'],
+        [/wi-?fi.*bluetooth|bluetooth.*wi-?fi/i, '「Wi-Fi」はネット接続向けの高速・広範囲な無線、「Bluetooth」はイヤホンやキーボードなど近距離機器同士を省電力でつなぐ無線だよ 📶🎧'],
+        [/年末調整.*確定申告|確定申告.*年末調整/, '「年末調整」は会社が従業員の税金を年末に精算する手続き、「確定申告」は副業・フリーランス・医療費控除などで自分で税務署に申告する手続きだよ 🧾'],
+        [/ideco.*nisa|nisa.*ideco/i, '「NISA」はいつでも引き出せる非課税投資、「iDeCo」は原則60歳まで引き出せない代わりに掛金も所得控除になる老後資金向け制度だよ 💰'],
+        [/単利.*複利|複利.*単利/, '「単利」は最初の元本だけに利息がつく仕組み、「複利」は増えた利息も元本に足されて雪だるま式に増えていく仕組みだよ 📈'],
+        [/cpu.*gpu|gpu.*cpu/i, '「CPU」は複雑な判断をテキパキこなす万能な司令塔、「GPU」は画像・3D・AI計算みたいな大量の単純計算を一気に並列処理するプロだよ 💻'],
+        [/メモリ.*ストレージ|ストレージ.*メモリ|ram.*rom|rom.*ram/i, '「メモリ（RAM）」は作業机の広さ（電源オフで消える）、「ストレージ（SSD/HDD）」は書類やアプリをしまっておく本棚だよ 🖥️'],
+        [/ブラウザ.*検索エンジン|検索エンジン.*ブラウザ/, '「ブラウザ」はChromeやSafariなどWebページを見るアプリ、「検索エンジン」はその中で使うGoogleやYahoo!など情報を探す仕組みだよ 🌐'],
+        [/熱中症.*脱水|脱水.*熱中症/, '「脱水症」は体内の水分や塩分が不足した状態、「熱中症」は暑さで体温調節がうまくいかずめまいや吐き気などが起きる危険な状態だよ ☀️'],
+        [/風邪.*インフルエンザ|インフルエンザ.*風邪/, '「風邪」はのどや鼻からじわじわ来ることが多いのに対し、「インフルエンザ」は38℃以上の高熱や関節痛が急激に出やすいのが特徴だよ 🤒'],
       ];
       if (/違い|どっちがどう/.test(t)) {
         const hitDiff = diffDict.find(([re]) => re.test(t));
@@ -2010,6 +2192,21 @@ exception when duplicate_object then null; end $$;`;
         [/アルゴリズム/, 'アルゴリズムは問題を解くための「手順・レシピ」のこと！SNSのタイムラインで何を表示するか決める仕組みもアルゴリズムだよ 🧩', '同じ結果でも工夫次第で処理速度が何百倍も変わることがあるんだ'],
         [/ブラックホール/, 'ブラックホールは重力が強すぎて光すら抜け出せない宇宙の天体だよ！重い星が寿命を迎えて重力崩壊することで生まれるんだ 🕳️✨', '近づくほど時間の進み方も遅くなる（一般相対性理論）という不思議な場所だよ'],
         [/光合成/, '光合成は植物が「太陽光・水・二酸化炭素」を使って、自分のエネルギーになる糖（デンプン）と酸素を作り出す仕組みだよ 🌱☀️', '地球の酸素の多くは植物や海のプランクトンの光合成のおかげなんだ'],
+        [/vpn/i, 'VPNはネット通信を暗号化して安全な専用トンネルを通す技術だよ！カフェの無料Wi-Fiを使うときの盗み見対策や在宅勤務でよく使われるんだ 🔐', '通信内容が暗号化されるから第三者に中身を読まれにくくなるよ'],
+        [/wi-?fi|ワイファイ/i, 'Wi-FiはケーブルなしでスマホやPCをインターネットにつなぐ無線LANの規格だよ 📶 2.4GHz（遠くまで届く）と5GHz（速くて安定）があるんだ', '電子レンジなどと干渉しにくい5GHz帯を近距離で使うと安定しやすいよ'],
+        [/bluetooth|ブルートゥース/i, 'Bluetoothは数メートル〜10mくらいの近い距離でイヤホン・スピーカー・キーボードをつなぐ省電力な無線規格だよ 🎧', 'ペアリング（最初の登録）をしておくと次から自動でつながるんだ'],
+        [/クラウド/i, 'クラウドは自分のスマホやPCの中じゃなく、インターネット上のサーバーにデータやアプリを置いてどこからでも使える仕組みだよ ☁️', '端末が壊れてもデータが残りやすく、複数端末で同期できるのが強みだね'],
+        [/確定申告/, '確定申告は1年間（1月〜12月）の所得と税金を自分で計算して、翌年2月〜3月に税務署へ申告する手続きだよ 🧾 副業で年20万円超の利益がある場合や医療費控除で必要になるね', 'e-Taxを使えばスマホやPCから自宅のまま申告できるよ'],
+        [/ideco|イデコ/i, 'iDeCo（個人型確定拠出年金）は毎月決まった額を積み立てて老後資金を作る制度だよ！掛金が全額所得控除になる節税メリットが大きいんだ 💰', '原則60歳まで引き出せないから、無理のない金額で始めるのがポイントだね'],
+        [/複利/, '複利は「元本＋増えた利息」に対してさらに利息がつく増え方だよ！時間が長いほどグラフが急カーブで伸びていくからアインシュタインも人類最大の発明と呼んだとか 📈', '短期より長期のほうが複利のパワーが圧倒的に効いてくるんだ'],
+        [/基礎代謝/, '基礎代謝は呼吸や体温維持など、1日中じっとしていても勝手に消費されるエネルギーのことだよ 🔥 筋肉量が多いほど基礎代謝も上がりやすいんだ', '極端な食事制限だけだと筋肉が減って基礎代謝も落ちやすいから注意だよ'],
+        [/熱中症/, '熱中症は暑さや湿気で体温調節が追いつかなくなって起きる症状だよ ☀️ 水だけでなく塩分（経口補水液やスポドリ）も一緒に補うのが大事！', '喉が渇く前にこまめに飲むのが予防の基本だよ'],
+        [/花粉症/, '花粉症はスギやヒノキなどの花粉を体が「異物」とみなしてくしゃみや鼻水で追い出そうとするアレルギー反応だよ 🤧', '外出時のマスク・メガネと帰宅時の洗顔やうがいだけでも症状が軽くなりやすいよ'],
+        [/筋肉痛/, '筋肉痛は運動で傷ついた筋繊維を修復するときに起きる炎症・痛みだよ 💪 しっかりタンパク質と睡眠をとると回復が早まるんだ', '超回復を経て前より少し強い筋肉に育つプロセスなんだよ'],
+        [/mbti/i, 'MBTI（16タイプ性格診断）は「外向/内向・直感/感覚・思考/感情・判断/知覚」の4つの軸で性格の傾向を16パターンに分けるフレームワークだよ 🧩', '自分や相手の考え方のクセを知るきっかけとして楽しむ人が多いね'],
+        [/推し活/, '推し活は好きなアイドル・キャラ・作品などを応援する活動全般のことだよ ✨ グッズ集め・ライブ参戦・SNSでの発信など楽しみ方は人それぞれ！', '日常のモチベーションや生きがいになるのが最高だよね'],
+        [/タイパ|タイムパフォーマンス/, 'タイパ（タイムパフォーマンス）は「かけた時間に対してどれだけ満足度や成果が得られたか」の指標だよ ⏱️ 倍速視聴や要約ツールの活用もその一つだね', '浮いた時間で本当にやりたいことに集中できるのがメリットだよ'],
+        [/プロンプト/, 'プロンプトはAIにお願いするときに入力する「指示文・質問」のことだよ 🤖 「役割・前提・やってほしい形式」を少し添えるだけでAIの回答精度がグッと上がるんだ', '具体例を1つ添えるだけでも出力がかなり安定するよ'],
       ];
       if (/って何|ってなに|とは|意味|仕組み|教えて/.test(t)) {
         const hit = wiki.find(([re]) => re.test(t));
@@ -2036,6 +2233,10 @@ exception when duplicate_object then null; end $$;`;
           [/睡眠|寝|夜更かし/, '①寝る1時間前に画面の明るさを最小にする ②温かい白湯やノンカフェインのお茶を少し飲む ③布団に入ったら「4秒吸って8秒吐く」呼吸を3回やる、を試してみて 🌙'],
           [/料理|ご飯|自炊|レシピ/, '①主食（ご飯or麺）を決める ②タンパク質（卵・鶏肉・豆腐のどれか）を焼くかレンジで温める ③醤油・めんつゆ・ポン酢のどれかで味を決める、で10分以内に完成するよ 🍳'],
           [/開発|バグ|エラー|コード|CSS|JS/i, '①エラー文や怪しい箇所を1行ずつ確認する ②console.logで変数の値を出す ③最小の再現コードに切り分ける、の順番で追うとほぼ原因が見つかるよ 💻'],
+          [/節約|貯金|お金/, '①毎月「先取り」で別口座や積立に回す ②固定費（スマホ・サブスク）を1つ見直す ③コンビニ回数を週1減らす、の3つが一番ストレスなく貯まるよ 💰'],
+          [/英語|英会話/, '①毎日10分だけ声に出して音読する ②中学レベルのよく使う動詞（make/get/take）を使い回す ③間違えても気にせず短文で話す、が一番伸びるよ 🌍'],
+          [/片付け|掃除|部屋/, '①床に落ちてるゴミを1分だけ拾う ②「今日使う物」と「それ以外」を分ける ③1日1引き出しだけやる、とハードルを下げると続くよ 🧹'],
+          [/プレゼン|発表|スピーチ/, '①最初の15秒で「結論」を言い切る ②1スライド1メッセージに絞る ③原稿丸暗記じゃなく「話す順番のメモ」だけ持つ、と緊張しにくいよ 🎤'],
         ];
         const hitStep = carryTopic ? stepMap.find(([re]) => re.test(carryTopic)) : null;
         if (hitStep) return finish(hitStep[1], { topic: carryTopic });
@@ -2318,9 +2519,16 @@ exception when duplicate_object then null; end $$;`;
       }
 
       const nowStr = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', hour12: false });
+      const meObj = typeof getMeObj === 'function' ? getMeObj() : null;
+      const tItems = (typeof ui !== 'undefined' && ((ui.trendsCache && ui.trendsCache[ui.trendsSourceTab || 'yahoo']?.items) || ui.yahooTrends)) || [];
+      const trendHint = tItems.length ? `現在のZトレンド上位: ${tItems.slice(0, 3).map(x => x.word).join(' / ')}` : '';
+      const userHint = meObj ? `会話相手のユーザー: ${meObj.name} (@${meObj.handle})` : '';
       const systemText = [
         'あなたはSNSアプリ「Z」に常駐するAIコンパニオン「ゼットくん（@z_ai_bot）」です。',
         `現在時刻（日本時間）: ${nowStr}`,
+        userHint,
+        trendHint,
+        'Zの機能: つぶやき・返信・グループチャット（既読人数/送信中表示/2.5MB写真送信）・予約ツイート・通知ベル・複数アカウント切替・トレンド/ニュース閲覧・利用規約。',
         '性格: 明るく知的で親しみやすい友達。タメ口〜軽い敬語の自然な日本語で話す。',
         '重要ルール:',
         '1. 相手の発言内容・質問・文脈を正確に読み取り、噛み合う具体的な返答をすること（中身のない相槌だけにしない）。',
@@ -2328,7 +2536,7 @@ exception when duplicate_object then null; end $$;`;
         mode === 'dm'
           ? '3. DMなので1〜4文程度でテンポよく会話する。'
           : '3. Twitterの返信なので1〜2文・140文字以内で簡潔に返す。',
-      ].join('\n');
+      ].filter(Boolean).join('\n');
 
       const contents = [];
       if (mode === 'dm' && Array.isArray(history) && history.length) {
